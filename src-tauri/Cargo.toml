@@ -1,0 +1,16 @@
+[package]
+name = "melotheon"
+version = "0.1.0"
+description = "A workspace for creating music"
+edition = "2021"
+publish = false
+
+[lib]
+name = "melotheon_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

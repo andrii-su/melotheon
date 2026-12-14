@@ -1,0 +1,38 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Dependencies, build output, and caches
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+coverage/
+*.log
+
+# Local audio work, datasets, and model weights
+/data/
+/models/
+/outputs/
+/tmp/
+
+# Rust and generated Tauri schemas
+/src-tauri/target/
+/src-tauri/gen/schemas/
+*.tsbuildinfo

@@ -1,0 +1,106 @@
+import { MusicPlanSchema, type MusicPlan } from "../../domain/music-plan";
+import type { AudioEngine } from "./audio-engine";
+
+export function compileMusicPlan(input: MusicPlan) {
+  const plan = MusicPlanSchema.parse(input);
+  return {
+    cps: plan.bpm / 240,
+    tracks: plan.tracks.map((track) => ({
+      notes: track.notes.map((note) => note === null ? "~" : String(note)).join(" "),
+      instrument: track.instrument,
+      gain: track.gain,
+    })),
+  };
+}
+
+export type CompiledPlan = ReturnType<typeof compileMusicPlan>;
+
+/** The browser/audio boundary, isolated so lifecycle tests need no sound device. */
+export interface StrudelSession {
+  resume(): Promise<void>;
+  start(plan: CompiledPlan): Promise<void>;
+  stop(): void;
+  suspend(): Promise<void>;
+}
+
+let browserFactory: (() => Promise<StrudelSession>) | undefined;
+
+/** Fetch code before Play, without creating an AudioContext or starting audio. */
+export async function preloadStrudel(): Promise<void> {
+  browserFactory = (await import("./strudel-session")).createStrudelSession;
+}
+
+function loadSession(): Promise<StrudelSession> {
+  // With the UI preload complete, context.resume runs directly in the click handler.
+  if (browserFactory) return browserFactory();
+  return preloadStrudel().then(() => browserFactory!());
+}
+
+export class StrudelAudioEngine implements AudioEngine {
+  private loading?: Promise<StrudelSession>;
+  private session?: StrudelSession;
+  private revision = 0;
+  private disposed = false;
+  private pending: Promise<void> = Promise.resolve();
+
+  constructor(private readonly load: () => Promise<StrudelSession> = loadSession) {}
+
+  async initialize(): Promise<void> {
+    if (this.disposed) throw new Error("Audio engine has been disposed");
+    this.loading ??= this.load().then((session) => {
+      this.session = session;
+      return session;
+    }).catch((error: unknown) => {
+      this.loading = undefined;
+      throw error;
+    });
+    await this.loading;
+  }
+
+  async play(plan: MusicPlan): Promise<void> {
+    if (this.disposed) throw new Error("Audio engine has been disposed");
+    const compiled = compileMusicPlan(plan);
+    const revision = ++this.revision;
+    // Start initialization in the click handler; serialize scheduler mutations.
+    const ready = this.initialize();
+    // Attach a handler immediately while an earlier start may still be pending.
+    void ready.catch(() => {});
+    const operation = this.pending.then(async () => {
+      await ready;
+      const session = this.session!;
+      const assertCurrent = () => {
+        if (this.disposed || revision !== this.revision) {
+          throw new DOMException("Playback cancelled", "AbortError");
+        }
+      };
+      try {
+        assertCurrent();
+        session.stop();
+        await session.resume();
+        assertCurrent();
+        await session.start(compiled);
+        assertCurrent();
+      } catch (error) {
+        session.stop();
+        throw error;
+      }
+    });
+    this.pending = operation.catch(() => {});
+    await operation;
+  }
+
+  async stop(): Promise<void> {
+    ++this.revision;
+    this.session?.stop();
+  }
+
+  async dispose(): Promise<void> {
+    this.disposed = true;
+    await this.stop();
+    await this.loading?.catch(() => undefined);
+    await this.pending;
+    this.session?.stop();
+    // Strudel owns a shared audio context; suspend it rather than invalidating it.
+    await this.session?.suspend();
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "Basic permissions for the future Melotheon desktop window.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
