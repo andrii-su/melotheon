@@ -22,7 +22,8 @@
 - [x] Add genre multiselect, mood choices, tempo, energy, volume, and player controls.
 - [ ] Add prompt and library interfaces.
 - [ ] Validate the full prompt-to-playback workflow in target browsers.
-- [ ] Add CI and integration tests for the implemented workflows.
+- [x] Add CI for type checking, unit tests, and the production build.
+- [ ] Add integration tests for the implemented workflows.
 
 ## Desktop — after Web MVP validation
 
