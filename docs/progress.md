@@ -18,7 +18,9 @@ evolves over time (theory, styles, emotions, prompts, sections, UI).
 
 ## Done
 
-- PR 1: engine core (`src/engine/`).
+- PR 1 (#17): engine core (`src/engine/`).
+- PR 6 (#18): Hugging Face research, `docs/huggingface-models.md`.
+- PR 2: emotion model (`emotion.ts`) and styles (`styles.ts`).
 
 ## Next
 

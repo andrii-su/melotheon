@@ -1,0 +1,342 @@
+/**
+ * Genre style profiles, weighted blending, and transitions between mixes.
+ *
+ * A profile is data: tempo, modes, drum patterns, progressions, role presence,
+ * and timbres. {@link blendStyles} turns a weighted mix of profiles into one
+ * {@link BlendedStyle}: numbers are averaged, drum patterns are averaged step
+ * by step, and categorical choices follow the heaviest style. Interpolating
+ * mixes over time ({@link mixAt}) therefore moves smoothly between genres.
+ */
+import { z } from "zod";
+import { parsePattern } from "./rhythm";
+import { modesByBrightness, type ModeName } from "./theory";
+
+/** Every voice role the arranger can schedule. */
+export const roles = ["kick", "snare", "hat", "bass", "pad", "chords", "arp", "lead"] as const;
+/** One arrangement role. */
+export type Role = typeof roles[number];
+/** Roles played from drum patterns rather than harmony. */
+export const drumRoles = ["kick", "snare", "hat"] as const satisfies readonly Role[];
+/** A drum role. */
+export type DrumRole = typeof drumRoles[number];
+
+/** Sound sources available without samples: oscillators and noise. */
+export const waveforms = ["sine", "triangle", "sawtooth", "square", "white", "pink", "brown"] as const;
+/** One built-in sound source. */
+export type Waveform = typeof waveforms[number];
+
+/** Synth voice settings: source, envelope (seconds; sustain is a level) and filter. */
+export interface Timbre {
+  readonly waveform: Waveform;
+  readonly attack: number;
+  readonly decay: number;
+  readonly sustain: number;
+  readonly release: number;
+  /** Multiplier on the emotion-derived low-pass cutoff. */
+  readonly brightness: number;
+}
+
+/** How the bass line moves. */
+export type BassStyle = "root" | "octave" | "walking" | "pulse" | "offbeat";
+/** How chords are played. */
+export type ChordStyle = "sustain" | "stab" | "offbeat" | "arp";
+
+/** A genre's musical tendencies. Pattern strings use the `x`/`o`/`.` notation of `parsePattern`. */
+export interface StyleProfile {
+  readonly id: StyleId;
+  readonly label: string;
+  readonly bpm: { readonly min: number; readonly typical: number; readonly max: number };
+  /** Relative preference per mode; unlisted modes are unlikely but possible. */
+  readonly modes: Partial<Record<ModeName, number>>;
+  /** 0–1: probability that melodies use the pentatonic subset. */
+  readonly pentatonic: number;
+  /** 0–1: delay of off-beat sixteenths, applied by the renderer. */
+  readonly swing: number;
+  /** Sixteen-step patterns per drum role; null means the style has no such drum. */
+  readonly drums: Readonly<Record<DrumRole, string | null>>;
+  /** Preferred root-degree progressions. */
+  readonly progressions: readonly (readonly number[])[];
+  /** Chords per bar: 0.5 (one per two bars), 1 or 2. */
+  readonly harmonicRhythm: 0.5 | 1 | 2;
+  /** 0–1: chance of sevenths and ninths. */
+  readonly extensions: number;
+  /** 0–1: baseline note density. */
+  readonly density: number;
+  /** 0–1: off-beat preference. */
+  readonly syncopation: number;
+  /** 0–1: stepwise melodic motion. */
+  readonly stepwise: number;
+  /** 0–1 presence weight per role; 0 means never used. */
+  readonly roles: Readonly<Record<Role, number>>;
+  readonly timbres: Readonly<Record<Role, Timbre>>;
+  readonly bassStyle: BassStyle;
+  readonly chordStyle: ChordStyle;
+}
+
+const tone = (waveform: Waveform, attack: number, decay: number, sustain: number, release: number, brightness = 1): Timbre => (
+  { waveform, attack, decay, sustain, release, brightness }
+);
+
+const baseTimbres: Readonly<Record<Role, Timbre>> = {
+  kick: tone("sine", 0.001, 0.2, 0, 0.05, 0.2),
+  snare: tone("pink", 0.001, 0.12, 0, 0.05, 1.5),
+  hat: tone("white", 0.001, 0.04, 0, 0.02, 3),
+  bass: tone("triangle", 0.005, 0.25, 0.6, 0.1, 0.4),
+  pad: tone("sawtooth", 0.6, 0.5, 0.8, 1.2, 0.5),
+  chords: tone("triangle", 0.01, 0.2, 0.4, 0.2, 0.8),
+  arp: tone("square", 0.005, 0.12, 0.2, 0.1, 0.9),
+  lead: tone("triangle", 0.02, 0.2, 0.7, 0.3, 1),
+};
+
+const timbres = (overrides: Partial<Record<Role, Timbre>>): Readonly<Record<Role, Timbre>> => ({ ...baseTimbres, ...overrides });
+
+/** Identifiers of the built-in styles. */
+export const styleIds = ["ambient", "lofi", "house", "techno", "synthwave", "jazz", "cinematic", "dnb"] as const;
+/** A built-in style identifier. */
+export type StyleId = typeof styleIds[number];
+
+/** Built-in style profiles. */
+export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
+  ambient: {
+    id: "ambient", label: "Ambient", bpm: { min: 60, typical: 75, max: 95 },
+    modes: { lydian: 2, ionian: 1, dorian: 1, aeolian: 0.5 }, pentatonic: 0.7, swing: 0,
+    drums: { kick: null, snare: null, hat: "o.......o......." },
+    progressions: [[0, 3], [0, 5, 3, 0], [0, 2, 3, 0]], harmonicRhythm: 0.5, extensions: 0.5,
+    density: 0.2, syncopation: 0.1, stepwise: 0.8,
+    roles: { kick: 0, snare: 0, hat: 0.2, bass: 0.5, pad: 1, chords: 0.3, arp: 0.6, lead: 0.5 },
+    timbres: timbres({ lead: tone("sine", 0.2, 0.5, 0.7, 1.5, 0.7), arp: tone("sine", 0.01, 0.3, 0.2, 0.8, 0.8) }),
+    bassStyle: "root", chordStyle: "sustain",
+  },
+  lofi: {
+    id: "lofi", label: "Lo-fi", bpm: { min: 70, typical: 82, max: 95 },
+    modes: { dorian: 2, ionian: 1, aeolian: 1, mixolydian: 0.5 }, pentatonic: 0.5, swing: 0.55,
+    drums: { kick: "x......ox.o.....", snare: "....x.......x..o", hat: "x.x.x.x.x.x.x.xo" },
+    progressions: [[1, 4, 0, 5], [3, 2, 1, 0], [5, 3, 0, 4]], harmonicRhythm: 1, extensions: 0.8,
+    density: 0.45, syncopation: 0.4, stepwise: 0.65,
+    roles: { kick: 1, snare: 1, hat: 0.9, bass: 1, pad: 0.3, chords: 1, arp: 0.2, lead: 0.7 },
+    timbres: timbres({ chords: tone("triangle", 0.02, 0.4, 0.5, 0.4, 0.5), lead: tone("sine", 0.02, 0.3, 0.6, 0.4, 0.6) }),
+    bassStyle: "root", chordStyle: "sustain",
+  },
+  house: {
+    id: "house", label: "House", bpm: { min: 118, typical: 124, max: 130 },
+    modes: { aeolian: 1.5, dorian: 1.5, ionian: 1 }, pentatonic: 0.4, swing: 0.1,
+    drums: { kick: "x...x...x...x...", snare: "....x.......x...", hat: "o.x.o.x.o.x.o.xo" },
+    progressions: [[5, 3, 0, 4], [0, 5, 3, 4], [0, 0, 3, 3]], harmonicRhythm: 1, extensions: 0.6,
+    density: 0.6, syncopation: 0.55, stepwise: 0.5,
+    roles: { kick: 1, snare: 0.9, hat: 1, bass: 1, pad: 0.5, chords: 1, arp: 0.4, lead: 0.5 },
+    timbres: timbres({ chords: tone("square", 0.005, 0.15, 0.1, 0.1, 0.7), bass: tone("sawtooth", 0.005, 0.2, 0.4, 0.05, 0.3) }),
+    bassStyle: "offbeat", chordStyle: "offbeat",
+  },
+  techno: {
+    id: "techno", label: "Techno", bpm: { min: 125, typical: 132, max: 145 },
+    modes: { phrygian: 1.5, aeolian: 1.5, dorian: 1, locrian: 0.3 }, pentatonic: 0.2, swing: 0,
+    drums: { kick: "x...x...x...x...", snare: "....o.......x...", hat: "o.xoo.xoo.xoo.xo" },
+    progressions: [[0, 0, 0, 6], [0, 0, 5, 5]], harmonicRhythm: 0.5, extensions: 0.2,
+    density: 0.65, syncopation: 0.45, stepwise: 0.4,
+    roles: { kick: 1, snare: 0.6, hat: 1, bass: 1, pad: 0.4, chords: 0.3, arp: 1, lead: 0.2 },
+    timbres: timbres({ arp: tone("sawtooth", 0.002, 0.1, 0.1, 0.05, 0.6), bass: tone("sawtooth", 0.002, 0.15, 0.3, 0.05, 0.25) }),
+    bassStyle: "pulse", chordStyle: "stab",
+  },
+  synthwave: {
+    id: "synthwave", label: "Synthwave", bpm: { min: 85, typical: 100, max: 118 },
+    modes: { aeolian: 2, dorian: 1, ionian: 0.5 }, pentatonic: 0.3, swing: 0,
+    drums: { kick: "x...x...x...x...", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x." },
+    progressions: [[5, 3, 0, 4], [0, 4, 5, 3], [5, 4, 3, 4]], harmonicRhythm: 1, extensions: 0.2,
+    density: 0.55, syncopation: 0.2, stepwise: 0.6,
+    roles: { kick: 1, snare: 1, hat: 0.9, bass: 1, pad: 0.9, chords: 0.4, arp: 0.9, lead: 0.8 },
+    timbres: timbres({
+      lead: tone("sawtooth", 0.02, 0.3, 0.7, 0.4, 0.8), bass: tone("sawtooth", 0.003, 0.15, 0.5, 0.05, 0.35),
+      arp: tone("sawtooth", 0.003, 0.1, 0.2, 0.1, 0.7),
+    }),
+    bassStyle: "pulse", chordStyle: "sustain",
+  },
+  jazz: {
+    id: "jazz", label: "Jazz", bpm: { min: 90, typical: 120, max: 180 },
+    modes: { dorian: 2, ionian: 1.5, mixolydian: 1 }, pentatonic: 0.2, swing: 0.65,
+    drums: { kick: "x.........o.....", snare: "......o.....o..o", hat: "x...x..ox...x..o" },
+    progressions: [[1, 4, 0, 0], [1, 4, 0, 5], [2, 5, 1, 4]], harmonicRhythm: 1, extensions: 0.95,
+    density: 0.55, syncopation: 0.6, stepwise: 0.55,
+    roles: { kick: 0.6, snare: 0.7, hat: 1, bass: 1, pad: 0, chords: 1, arp: 0, lead: 1 },
+    timbres: timbres({ chords: tone("sine", 0.01, 0.3, 0.3, 0.3, 0.6), lead: tone("triangle", 0.01, 0.2, 0.6, 0.2, 0.8) }),
+    bassStyle: "walking", chordStyle: "stab",
+  },
+  cinematic: {
+    id: "cinematic", label: "Cinematic", bpm: { min: 70, typical: 90, max: 120 },
+    modes: { aeolian: 1.5, harmonicMinor: 1, lydian: 1, ionian: 0.5 }, pentatonic: 0.2, swing: 0,
+    drums: { kick: "x.....o.x.......", snare: "............o...", hat: null },
+    progressions: [[5, 3, 0, 4], [0, 4, 5, 3], [0, 5, 2, 6]], harmonicRhythm: 0.5, extensions: 0.3,
+    density: 0.4, syncopation: 0.15, stepwise: 0.7,
+    roles: { kick: 0.7, snare: 0.4, hat: 0, bass: 0.9, pad: 1, chords: 0.6, arp: 0.7, lead: 0.9 },
+    timbres: timbres({ kick: tone("sine", 0.001, 0.4, 0, 0.2, 0.15), lead: tone("sawtooth", 0.15, 0.4, 0.8, 0.8, 0.5) }),
+    bassStyle: "octave", chordStyle: "sustain",
+  },
+  dnb: {
+    id: "dnb", label: "Drum & Bass", bpm: { min: 165, typical: 172, max: 178 },
+    modes: { aeolian: 2, phrygian: 1, dorian: 1 }, pentatonic: 0.4, swing: 0,
+    drums: { kick: "x.........x.....", snare: "....x.......x...", hat: "x.xox.x.x.xox.xo" },
+    progressions: [[5, 3, 0, 4], [0, 6, 5, 4]], harmonicRhythm: 0.5, extensions: 0.4,
+    density: 0.5, syncopation: 0.5, stepwise: 0.6,
+    roles: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0.8, chords: 0.2, arp: 0.3, lead: 0.5 },
+    timbres: timbres({ bass: tone("sine", 0.003, 0.3, 0.7, 0.1, 0.3), pad: tone("triangle", 0.8, 0.5, 0.8, 1.5, 0.6) }),
+    bassStyle: "root", chordStyle: "sustain",
+  },
+};
+
+/** Validates a style mix: non-negative weights for known styles, at least one positive. */
+export const StyleMixSchema = z.partialRecord(z.enum(styleIds), z.number().min(0).max(1))
+  .refine((mix) => Object.values(mix).some((weight) => (weight ?? 0) > 0), { message: "Choose at least one style" });
+/** Relative weight per style; only the ratios matter. */
+export type StyleMix = z.infer<typeof StyleMixSchema>;
+
+/** Return the mix's positive entries normalised to sum to 1, in {@link styleIds} order. */
+export function normalizeMix(mix: StyleMix): [StyleId, number][] {
+  const entries = styleIds
+    .map((id): [StyleId, number] => [id, Math.max(0, mix[id] ?? 0)])
+    .filter(([, weight]) => weight > 0);
+  const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+  if (total <= 0) throw new RangeError("A style mix needs at least one positive weight");
+  return entries.map(([id, weight]) => [id, weight / total]);
+}
+
+/** The heaviest style in a mix (earliest in {@link styleIds} on ties). */
+export function dominantStyle(mix: StyleMix): StyleId {
+  return normalizeMix(mix).reduce((best, entry) => entry[1] > best[1] ? entry : best)[0];
+}
+
+/** A mix of profiles reduced to one set of parameters. */
+export interface BlendedStyle {
+  /** Normalised weights that produced this blend. */
+  readonly weights: readonly (readonly [StyleId, number])[];
+  readonly label: string;
+  readonly bpm: number;
+  readonly modes: Readonly<Record<ModeName, number>>;
+  readonly pentatonic: number;
+  readonly swing: number;
+  /** Per-step importance (0–1) per drum role, averaged across styles. */
+  readonly drums: Readonly<Record<DrumRole, readonly number[]>>;
+  /** Progression templates with the weight of the style they came from. */
+  readonly progressions: readonly (readonly [readonly number[], number])[];
+  readonly harmonicRhythm: 0.5 | 1 | 2;
+  readonly extensions: number;
+  readonly density: number;
+  readonly syncopation: number;
+  readonly stepwise: number;
+  readonly roles: Readonly<Record<Role, number>>;
+  readonly timbres: Readonly<Record<Role, Timbre>>;
+  readonly bassStyle: BassStyle;
+  readonly chordStyle: ChordStyle;
+}
+
+type NumericKey = "pentatonic" | "swing" | "extensions" | "density" | "syncopation" | "stepwise";
+
+function average(weights: readonly (readonly [StyleId, number])[], value: (profile: StyleProfile) => number): number {
+  return weights.reduce((sum, [id, weight]) => sum + weight * value(styleProfiles[id]), 0);
+}
+
+function blendDrum(weights: readonly (readonly [StyleId, number])[], role: DrumRole): number[] {
+  const result = new Array<number>(16).fill(0);
+  for (const [id, weight] of weights) {
+    const pattern = styleProfiles[id].drums[role];
+    if (pattern === null) continue;
+    parsePattern(pattern).forEach((value, step) => { result[step] += weight * value; });
+  }
+  return result;
+}
+
+function blendTimbre(weights: readonly (readonly [StyleId, number])[], role: Role): Timbre {
+  // The waveform cannot be averaged: take it from the style that features this role most.
+  const lead = weights.reduce((best, entry) => {
+    const score = entry[1] * styleProfiles[entry[0]].roles[role];
+    return score > best.score ? { id: entry[0], score } : best;
+  }, { id: weights[0][0], score: -1 }).id;
+  return {
+    waveform: styleProfiles[lead].timbres[role].waveform,
+    attack: average(weights, (profile) => profile.timbres[role].attack),
+    decay: average(weights, (profile) => profile.timbres[role].decay),
+    sustain: average(weights, (profile) => profile.timbres[role].sustain),
+    release: average(weights, (profile) => profile.timbres[role].release),
+    brightness: average(weights, (profile) => profile.timbres[role].brightness),
+  };
+}
+
+function mapRoles<T>(build: (role: Role) => T): Record<Role, T> {
+  return Object.fromEntries(roles.map((role) => [role, build(role)])) as Record<Role, T>;
+}
+
+/**
+ * Blend a weighted mix of styles into one parameter set.
+ *
+ * @throws {RangeError} When the mix has no positive weight.
+ */
+export function blendStyles(mix: StyleMix): BlendedStyle {
+  const weights = normalizeMix(mix);
+  const dominant = styleProfiles[dominantStyle(mix)];
+  const numeric = (key: NumericKey) => average(weights, (profile) => profile[key]);
+  const modes = Object.fromEntries(modesByBrightness.map((name) => [
+    name, average(weights, (profile) => profile.modes[name] ?? 0),
+  ])) as Record<ModeName, number>;
+  return {
+    weights,
+    label: weights.map(([id]) => styleProfiles[id].label).join(" + "),
+    bpm: Math.round(average(weights, (profile) => profile.bpm.typical)),
+    modes,
+    pentatonic: numeric("pentatonic"),
+    swing: numeric("swing"),
+    drums: { kick: blendDrum(weights, "kick"), snare: blendDrum(weights, "snare"), hat: blendDrum(weights, "hat") },
+    progressions: weights.flatMap(([id, weight]) => styleProfiles[id].progressions.map((template): [readonly number[], number] => [template, weight])),
+    harmonicRhythm: dominant.harmonicRhythm,
+    extensions: numeric("extensions"),
+    density: numeric("density"),
+    syncopation: numeric("syncopation"),
+    stepwise: numeric("stepwise"),
+    roles: mapRoles((role) => average(weights, (profile) => profile.roles[role])),
+    timbres: mapRoles((role) => blendTimbre(weights, role)),
+    bassStyle: dominant.bassStyle,
+    chordStyle: dominant.chordStyle,
+  };
+}
+
+/** Validates a style keyframe. */
+export const StyleKeyframeSchema = z.strictObject({ at: z.number().min(0).max(1), mix: StyleMixSchema });
+/** A style mix at a normalised position (0–1) in the piece. */
+export type StyleKeyframe = z.infer<typeof StyleKeyframeSchema>;
+/** Validates a style timeline: one or more keyframes sorted by position. */
+export const StyleTimelineSchema = z.array(StyleKeyframeSchema).min(1).max(16)
+  .refine((frames) => frames.every((frame, index) => index === 0 || frame.at >= frames[index - 1].at), {
+    message: "Keyframes must be sorted by position",
+  });
+/** Style mixes changing over the piece. */
+export type StyleTimeline = z.infer<typeof StyleTimelineSchema>;
+
+function interpolateMix(from: StyleMix, to: StyleMix, amount: number): StyleMix {
+  const a = Object.fromEntries(normalizeMix(from)) as StyleMix;
+  const b = Object.fromEntries(normalizeMix(to)) as StyleMix;
+  const result: StyleMix = {};
+  for (const id of styleIds) {
+    const weight = (a[id] ?? 0) * (1 - amount) + (b[id] ?? 0) * amount;
+    if (weight > 1e-6) result[id] = weight;
+  }
+  return result;
+}
+
+/**
+ * Return the style mix at a position, crossfading between keyframes with a
+ * smoothstep curve so transitions ease in and out.
+ *
+ * @param timeline - Non-empty, sorted keyframes.
+ * @param position - 0–1 through the piece (clamped).
+ */
+export function mixAt(timeline: StyleTimeline, position: number): StyleMix {
+  const t = Math.min(1, Math.max(0, position));
+  if (t <= timeline[0].at) return timeline[0].mix;
+  for (let index = 1; index < timeline.length; index++) {
+    const previous = timeline[index - 1];
+    const current = timeline[index];
+    if (t <= current.at) {
+      const span = current.at - previous.at;
+      const local = span > 0 ? (t - previous.at) / span : 1;
+      return interpolateMix(previous.mix, current.mix, local * local * (3 - 2 * local));
+    }
+  }
+  return timeline[timeline.length - 1].mix;
+}
