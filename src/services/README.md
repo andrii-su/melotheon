@@ -1,7 +1,7 @@
 # Integration boundaries
 
-The audio adapter is implemented. LLM and IndexedDB remain contracts for the
-next implementation slices.
+The audio and IndexedDB adapters are implemented. LLM remains a contract for a
+later implementation slice.
 
 ## Audio
 
@@ -34,11 +34,28 @@ No backend, provider, or endpoint has been configured yet.
 
 ## IndexedDB
 
-Implement `MusicLibrary` with the browser's native IndexedDB API. Open database
-`melotheon` at version 1 and create `presets` and `history` stores keyed by `id`
-in `onupgradeneeded`. Validate plans on read and write. Resolve write promises
-on transaction completion and surface abort, quota, and blocked-upgrade errors.
-Keep database access lazy so importing modules does not access browser storage.
+`IndexedDbMusicLibrary` implements `MusicLibrary` with the browser's native
+IndexedDB API: database `melotheon`, stores `presets` and `history` keyed by
+`id`. Nothing is wired into the UI yet. Storage is opened on the first call, so
+importing the module does not access it.
+
+- Schema: the database version is the length of `LIBRARY_MIGRATIONS`. To change
+  the schema, append a step that also migrates existing records; never edit a
+  released step.
+- Validation: `PresetSchema` and `HistoryEntrySchema` guard writes and reads. An
+  invalid write rejects. A stored record that fails validation is left out of
+  the list and passed to `onInvalidRecord` (default: `console.warn`); it is not
+  deleted.
+- Order and retention: presets are listed by `updatedAt`, history by
+  `createdAt`, newest first. History keeps the newest `HISTORY_LIMIT` (200)
+  entries; `appendHistory` removes older ones in the same transaction.
+  Timestamps must have millisecond precision (`Date.prototype.toISOString`).
+- Errors: every method rejects with `LibraryError`; its `kind` is `unavailable`,
+  `blocked`, `newer-version`, `quota`, `invalid`, or `failed`. Writes resolve
+  only when the transaction commits. A failed open is not cached.
+- Tabs: on `versionchange` the connection closes so a newer tab can upgrade.
+  The older tab then gets `newer-version` until it reloads.
+- Tests use `fake-indexeddb` with a fresh `IDBFactory` per test.
 
 Browser and Tauri WebView storage have different origins and are not
 synchronized automatically. Export/import or synchronization is future work.

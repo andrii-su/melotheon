@@ -18,7 +18,7 @@
 - [x] Implement the Strudel/Web Audio adapter and explicit play/stop controls.
 - [x] Connect player state to startup, cancellation, stop, and startup failures.
 - [ ] Validate playback and browser-specific audio behavior manually.
-- [ ] Implement IndexedDB presets and history, including migrations and errors.
+- [x] Implement IndexedDB presets and history, including migrations and errors.
 - [x] Add genre multiselect, mood choices, tempo, energy, volume, and player controls.
 - [ ] Add prompt and library interfaces.
 - [ ] Validate the full prompt-to-playback workflow in target browsers.

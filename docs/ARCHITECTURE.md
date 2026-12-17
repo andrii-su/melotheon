@@ -16,8 +16,9 @@ APIs must stay behind optional adapters. Browser startup must not import Tauri.
    through Web Audio, initialized by an explicit user gesture.
 6. An IndexedDB adapter stores presets and generation history locally.
 
-The schema, composer controls, state stores, Strudel audio adapter, and Play/Stop workflow
-are implemented. LLM and IndexedDB remain contracts awaiting implementation.
+The schema, composer controls, state stores, Strudel audio adapter, Play/Stop workflow,
+and IndexedDB library adapter are implemented. The library has no UI yet. LLM
+remains a contract awaiting implementation.
 
 ## Provisional MusicPlan v1
 
@@ -35,7 +36,9 @@ existing IndexedDB records.
 
 - `AudioEngine`: initialize, play a validated plan, stop, and dispose.
 - `MusicPlanGenerator`: prompt-to-plan generation with cancellation support.
-- `MusicLibrary`: preset CRUD and local generation history.
+- `MusicLibrary`: preset CRUD and local generation history, implemented by
+  `IndexedDbMusicLibrary`. See `src/services/README.md` for schema, migration,
+  and error rules.
 
 IndexedDB databases are origin-specific. Browser presets will not automatically
 appear in the desktop WebView. Synchronization and import/export are separate
@@ -45,7 +48,7 @@ future capabilities.
 
 - LLM provider, backend hosting, authentication, and request limits.
 - Additional instruments, arrangement, and export formats.
-- IndexedDB implementation, migrations, retention, and recovery UI.
+- Library recovery UI for invalid records, and import/export.
 - Desktop audio compatibility, CSP, packaging, signing, and release process.
 
 ## Local composer preview
