@@ -27,8 +27,10 @@ export function toLibraryError(error: unknown): LibraryError {
 /**
  * Open `name` at version `migrations.length`, running the missing migrations.
  *
- * Rejects with kind `blocked` when another connection prevents the upgrade,
- * `newer-version` when the stored version is higher, `unavailable` when the
+ * Rejects with kind `blocked` when another connection prevents the upgrade.
+ * The upgrade still runs once that connection closes, although this call has
+ * already failed; the next open finds the new version. Rejects with
+ * `newer-version` when the stored version is higher, and `unavailable` when the
  * browser refuses storage access.
  */
 export function openDatabase(

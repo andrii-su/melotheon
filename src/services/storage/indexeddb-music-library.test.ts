@@ -167,6 +167,34 @@ describe("openDatabase", () => {
     const holder = await openDatabase(factory, "db", [first]);
     await expect(openDatabase(factory, "db", [first, () => {}])).rejects.toMatchObject({ kind: "blocked" });
     holder.close();
+    // The blocked upgrade now completes. Its connection must not stay open,
+    // or it would block this next upgrade in turn.
+    const database = await openDatabase(factory, "db", [first, () => {}, () => {}]);
+    expect(database.version).toBe(3);
+    database.close();
+  });
+});
+
+describe("runTransaction", () => {
+  it("rejects with the request error that aborted the transaction", async () => {
+    const database = await openDatabase(new IDBFactory(), "db", [
+      (upgrading) => { upgrading.createObjectStore("items", { keyPath: "id" }); },
+    ]);
+    const failure = runTransaction(database, "items", "readwrite", (transaction) => {
+      transaction.objectStore("items").add({ id: 1 });
+      transaction.objectStore("items").add({ id: 1 });
+    });
+    await expect(failure).rejects.toMatchObject({ kind: "failed", cause: { name: "ConstraintError" } });
+    database.close();
+  });
+
+  it("reports a quota failure that arrives as a transaction abort", async () => {
+    // Browsers report a full disk at commit time, through `transaction.error`.
+    const transaction = { error: new DOMException("full", "QuotaExceededError") } as IDBTransaction;
+    const database = { transaction: () => transaction } as unknown as IDBDatabase;
+    const failure = runTransaction(database, "items", "readwrite", () => {});
+    transaction.onabort?.(new Event("abort"));
+    await expect(failure).rejects.toMatchObject({ kind: "quota" });
   });
 });
 

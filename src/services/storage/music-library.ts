@@ -66,7 +66,10 @@ export interface MusicLibrary {
   deletePreset(id: string): Promise<void>;
   /** History entries, newest first; at most `HISTORY_LIMIT`. */
   listHistory(): Promise<HistoryEntry[]>;
-  /** Add an entry and drop the oldest ones beyond `HISTORY_LIMIT`. */
+  /**
+   * Add an entry and drop the oldest ones beyond `HISTORY_LIMIT`. An entry older
+   * than a full history is itself the oldest, so it is not kept.
+   */
   appendHistory(entry: HistoryEntry): Promise<void>;
   clearHistory(): Promise<void>;
 }

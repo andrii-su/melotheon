@@ -72,7 +72,9 @@ export class IndexedDbMusicLibrary implements MusicLibrary {
     const record = validate(HistoryEntrySchema, entry);
     await this.#write(LIBRARY_STORES.history, (store) => {
       store.put(record);
-      const count = store.count();
+      // Count through the index: a damaged record without a timestamp is not in it
+      // and the trimming cursor could never reach it.
+      const count = store.index(HISTORY_BY_CREATED_AT).count();
       count.onsuccess = () => deleteOldest(store, count.result - HISTORY_LIMIT);
     });
   }
