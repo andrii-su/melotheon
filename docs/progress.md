@@ -1,0 +1,29 @@
+# Progress — generative engine (night of 2026-12-17)
+
+Goal: turn the static four-beat loop into a seeded generative engine that
+evolves over time (theory, styles, emotions, prompts, sections, UI).
+
+## Plan (stacked PRs)
+
+1. `feat/engine-core` — seeded RNG, theory (modes, chords, voice leading),
+   harmony (progressions), rhythm, motifs and mutations, melody.
+2. `feat/engine-emotion-styles` — emotion model and curves, style profiles,
+   weighted style blending and transitions.
+3. `feat/engine-arrangement` — sections and tension arc, orchestration,
+   MusicPlan v2 (multi-bar, sections), Strudel rendering.
+4. `feat/prompt-interpreter` — prompt → request: provider contract, local
+   keyword parser, LLM adapter with a mocked transport.
+5. `feat/generative-ui` — prompt, style mixer, emotion spectrum, timeline.
+6. `docs/huggingface-models` — model research and recommendation (separate).
+
+## Done
+
+- PR 1: engine core (`src/engine/`).
+
+## Next
+
+- PR 2 onwards, in order.
+
+## Open questions
+
+(none yet)
