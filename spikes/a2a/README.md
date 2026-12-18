@@ -1,5 +1,11 @@
 # Spike: the engine writes the score, a model renders it (audio-to-audio)
 
+> **Closed (2026-12-19).** The owner listened and chose ACE-Step 1.5
+> `cover-nofsq` (default "Close to draft": `cover_noise_strength` 0.5;
+> "Freer": strength 0.6). Rendering now runs only on the machine where
+> melotheon runs, never in the agent pod or GitHub Actions, so the CPU
+> workflow that produced these results is removed.
+
 Throwaway prototype, not product code. Question: can melotheon's instant
 Strudel draft be re-rendered into realistic audio by a model, per segment,
 with a style prompt built from the genre mix and mood, in 10–60 s?
