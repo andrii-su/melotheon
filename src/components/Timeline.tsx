@@ -30,7 +30,7 @@ export function Timeline({ plan, currentBar }: TimelineProps) {
 
   return (
     <section className="panel timeline" aria-labelledby="timeline-title">
-      <p className="eyebrow">05 / How it develops</p>
+      <p className="eyebrow">06 / How it develops</p>
       <h2 id="timeline-title">Timeline</h2>
       <p className="control-hint">{plan.bars} bars · {plan.bpm} BPM · {plan.key} · {plan.sections.length} sections. Hover a bar for details.</p>
       <div className="timeline-canvas" onMouseMove={onMove} onMouseLeave={() => setHovered(null)}>

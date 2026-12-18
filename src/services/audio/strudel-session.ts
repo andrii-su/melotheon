@@ -4,6 +4,7 @@ import {
 import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan, StrudelSession } from "./strudel-audio-engine";
 import type { CompiledTrackV2 } from "./strudel-patterns";
+import { connectMasterLimiter } from "./limiter";
 import { liveControlNames, liveControls, liveStrip, orbitOf } from "./live-mix";
 import { loadSounds } from "./strudel-sounds";
 
@@ -80,17 +81,6 @@ function secondsUntil(latest: Segment, now: number, boundary: number): number {
   return (latest.startCycle - now) / latest.before.cps + (boundary - latest.startCycle) / latest.cps;
 }
 
-/**
- * Put a limiter between superdough's output and the speakers, so loud presets
- * (Overdrive, many layers at high volume) compress instead of clipping.
- */
-function insertLimiter(context: AudioContext): void {
-  const output = getSuperdoughAudioController().output.destinationGain;
-  const limiter = new DynamicsCompressorNode(context, { threshold: -3, knee: 0, ratio: 20, attack: 0.003, release: 0.25 });
-  output.disconnect();
-  output.connect(limiter).connect(context.destination);
-}
-
 export function createStrudelSession(): Promise<StrudelSession> {
   if (sharedSession) return sharedSession;
   const context = new AudioContext();
@@ -100,7 +90,8 @@ export function createStrudelSession(): Promise<StrudelSession> {
   sharedSession = (async () => {
     const [repl] = await Promise.all([initStrudel({ audioContext: context }), resumed]);
     await initAudio();
-    insertLimiter(context);
+    // Loud presets (Overdrive, many layers at high volume) compress and soft-clip instead of clipping.
+    connectMasterLimiter(context, getSuperdoughAudioController().output.destinationGain);
     let latest: Segment | undefined;
     /** Rejects the sound loads still awaited by superseded starts and continuations. */
     const cancels = new Set<() => void>();

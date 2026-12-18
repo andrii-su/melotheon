@@ -48,4 +48,5 @@
 - [x] Endless mode: compose the next arrangement as the current one ends.
 - [x] Gapless hand-over between cycles: the next plan is queued on the running scheduler at the loop boundary.
 - [x] Endless flow: chapters with an energy arc, a genre journey through related styles, key changes per chapter.
+- [x] Per-instrument effects with presets, live control and a master limiter.
 - [ ] Optional AI providers (see docs/huggingface-models.md).

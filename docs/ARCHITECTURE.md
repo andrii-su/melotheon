@@ -56,6 +56,19 @@ attack and release of the timbre envelope; drum sounds are one-shots without a
 note (`s("[bassdrum1@1 ~@3 …]")`). Catalogue gains match each sound's loudness
 to the synth it replaces.
 
+Effects are live and playback-only. `engine/effects.ts` defines presets, how
+an amount interpolates them from neutral, style defaults, and strips (user
+overrides over defaults, mute and solo). The studio settings keep only the
+user's overrides (`mixer`). `live-mix.ts` holds the resolved values; every v2
+track reads them through Strudel `signal()` at query time (`postgain`, `room`,
+`delay`, `distort`, `shape`, `crush`, `hpf`, `phaser`, `pan`, and the bar's
+`lpf` scaled), so a change is heard at the next scheduler tick. Neutral
+effects are left `undefined`, because superdough adds an audio node for every
+defined control. Each role plays on its own orbit, since reverb and delay are
+per orbit. After superdough's output, `limiter.ts` adds a compressor and a
+soft clipper (unchanged below 0.8, never reaching full scale): a compressor
+alone let transients reach 1.16.
+
 ## Generative engine (`src/engine/`)
 
 Pure, seeded TypeScript; every random choice goes through `createRng(seed)`

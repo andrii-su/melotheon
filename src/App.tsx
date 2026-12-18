@@ -1,4 +1,5 @@
 import { ArrangementControls } from "./components/ArrangementControls";
+import { EffectsControls } from "./components/EffectsControls";
 import { EmotionSpectrum } from "./components/EmotionSpectrum";
 import { PromptPanel } from "./components/PromptPanel";
 import { StudioPlayer } from "./components/StudioPlayer";
@@ -42,6 +43,7 @@ export function App() {
           <StyleMixer />
           <EmotionSpectrum />
           <ArrangementControls />
+          <EffectsControls plan={plan} />
           {plan && <Timeline plan={plan} currentBar={timelineBar} />}
         </div>
         <aside className="studio-side">

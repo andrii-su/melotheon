@@ -1,5 +1,27 @@
 # Progress — generative engine (night of 2026-12-17 → 18)
 
+## Next level (from 2026-12-18 evening)
+
+Design: `docs/superpowers/specs/2026-12-18-next-level-design.md`. Order:
+breaks → seeking → effects → genres → UI → models, one PR each from `main`.
+
+| Part | Status |
+|------|--------|
+| 1. Breaks | #35 |
+| 2. Seeking | #36 |
+| 3. Effects | PR `feat/effects` (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
+| 4. Genres | next |
+
+Open questions (recommendation first; work continues meanwhile):
+- **AI model on phones and size.** skytnt/midi-model ONNX is fp32 (~936 MB).
+  Recommended: desktop-first (WebGPU), allowed on phones with a size
+  warning, downloaded straight from huggingface.co; quantised re-export via
+  CI only if needed.
+- **Preset save/load UI.** Presets can now store the mixer (IndexedDB schema
+  v2), but there is no UI to save or load presets yet. Recommended: add it in
+  Part 5 (UI), storing settings + seed + mixer.
+
+
 Goal: turn the static four-beat loop into a seeded generative engine that
 evolves over time (theory, styles, emotions, prompts, sections, UI), and
 research Hugging Face models.
