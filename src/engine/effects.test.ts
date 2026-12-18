@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import {
+  defaultStrip, effectiveStrips, effectPresetIds, MixerOverridesSchema, neutralEffects, resolveEffects, stripGain,
+} from "./effects";
+import { roles, styleIds, styleProfiles } from "./styles";
+
+describe("resolveEffects", () => {
+  it("leaves sound untouched at amount 0 and for dry", () => {
+    for (const preset of effectPresetIds) {
+      for (const role of roles) expect(resolveEffects(preset, 0, role)).toEqual(neutralEffects);
+    }
+    expect(resolveEffects("dry", 1, "lead")).toEqual(neutralEffects);
+  });
+
+  it("reaches the preset at amount 1 and halfway at 0.5", () => {
+    expect(resolveEffects("atmosphere", 1, "pad").room).toBe(0.6);
+    expect(resolveEffects("atmosphere", 0.5, "pad").room).toBe(0.3);
+    expect(resolveEffects("tape", 1, "lead").crushBits).toBe(10);
+    expect(resolveEffects("tape", 0.5, "lead").crushBits).toBe(13);
+  });
+
+  it("spreads wide instruments across the stereo field", () => {
+    expect(resolveEffects("wide", 1, "arp").pan).toBe(0.75);
+    expect(resolveEffects("wide", 1, "chords").pan).toBe(0.3);
+  });
+});
+
+describe("strips", () => {
+  it("layers user overrides over style defaults", () => {
+    expect(effectiveStrips({ metal: 1 }, {}).chords).toMatchObject({ preset: "overdrive", amount: 0.7 });
+    expect(effectiveStrips({ metal: 1 }, { chords: { amount: 0.2 } }).chords).toMatchObject({ preset: "overdrive", amount: 0.2 });
+    expect(effectiveStrips({ metal: 1 }, {}).kick).toEqual(defaultStrip);
+  });
+
+  it("keeps overrides when the style changes", () => {
+    const overrides = { pad: { preset: "tape" as const } };
+    expect(effectiveStrips({ ambient: 1 }, overrides).pad.preset).toBe("tape");
+    expect(effectiveStrips({ house: 1 }, overrides).pad.preset).toBe("tape");
+  });
+
+  it("mutes, and solo silences the others", () => {
+    const soloLead = effectiveStrips({ house: 1 }, { lead: { solo: true, volume: 0.8 } });
+    expect(stripGain(soloLead, "lead")).toBe(0.8);
+    expect(stripGain(soloLead, "bass")).toBe(0);
+    const mutedSolo = effectiveStrips({ house: 1 }, { lead: { solo: true, muted: true } });
+    expect(stripGain(mutedSolo, "lead")).toBe(0);
+    expect(stripGain(mutedSolo, "bass")).toBe(0);
+    expect(stripGain(effectiveStrips({ house: 1 }, {}), "bass")).toBe(1);
+  });
+
+  it("every style default names a preset and a valid amount", () => {
+    for (const id of styleIds) {
+      for (const effect of Object.values(styleProfiles[id].effects ?? {})) {
+        expect(effectPresetIds).toContain(effect.preset);
+        expect(effect.amount).toBeGreaterThanOrEqual(0);
+        expect(effect.amount).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("validates overrides", () => {
+    expect(MixerOverridesSchema.safeParse({ lead: { volume: 3 } }).success).toBe(false);
+    expect(MixerOverridesSchema.safeParse({ lead: { preset: "tape", amount: 0.4 } }).success).toBe(true);
+  });
+});
