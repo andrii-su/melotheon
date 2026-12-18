@@ -2,7 +2,7 @@
 # Spike (CI only, CPU): re-render the drafts with ACE-Step 1.5 Cover or
 # Magenta RealTime 3 accompaniment through audio.cpp, timing every run.
 #
-#   run-models.sh ace|ace2|mrt3   (ace2: structure-keeping ACE routes and mem_saver)
+#   run-models.sh ace|ace2|ace3|mrt3   (ace2: structure-keeping routes, mem_saver; ace3: nofsq strengths)
 #
 # Writes $WORK/out: results.tsv (model, clip, setting, wall s, peak RSS MB,
 # status, similarity to the draft), MP3s to listen to, and run logs.
@@ -19,7 +19,7 @@ mkdir -p "$OUT/logs" "$WORK/bin" "$WORK/models" "$WORK/wav"
 RELEASE=https://github.com/0xShug0/audio.cpp/releases/download/v0.9.8-mr3-acemusic/audio-v0.9.8-mr3-acemusic-bin-ubuntu-x64-cpu.tar.gz
 RELEASE_SHA256=adb8fa3a228a799a6580486a3de288dff4f7012ddc11f013e4298c3ef23b9f95
 case $MODEL in
-  ace|ace2)
+  ace|ace2|ace3)
     URL=https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/6cfb9fb92f11caa4c99665eff95f9ed44daad818/ACE-Step1.5-GGUF/turbo/ace-step-1.5-turbo-q8_0.gguf
     SHA256=1f0015f81c10a1182531e6207c7aeaa060b8cad3470a2f88daa3cb74ed636e63
     FILE=$WORK/models/ACE-Step1.5-GGUF/turbo/ace-step-1.5-turbo-q8_0.gguf ;;
@@ -27,7 +27,7 @@ case $MODEL in
     URL=https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/resolve/fb49737d6362de908cd4528406252ca534791cd1/magenta-rt3-base-q8_0.gguf
     SHA256=a2446c79d8dac9d6558a8decefbc7f442008caf31c05ee1a744de0980ae5a429
     FILE=$WORK/models/magenta-rt3-base-q8_0.gguf ;;
-  *) echo "usage: $0 ace|ace2|mrt3" >&2; exit 2 ;;
+  *) echo "usage: $0 ace|ace2|ace3|mrt3" >&2; exit 2 ;;
 esac
 
 tools() { python3 "$HERE/audio_tools.py" "$@"; }
@@ -128,6 +128,21 @@ elif [ "$MODEL" = ace2 ]; then
     --task gen --family ace_step --model "$FILE" --task-route cover --audio "$WORK/wav/metal.wav" \
     --text "$(clip_field metal prompt)" --lyrics "[Instrumental]" --seed 42 --request-option bpm=128 \
     --request-option enable_thinking=false --session-option ace_step.mem_saver=true --log
+elif [ "$MODEL" = ace3 ]; then
+  # cover-nofsq kept the draft almost unchanged; look for the middle ground
+  # between it and Cover by following the source for fewer steps, or noisier.
+  for clip in lofi-house metal; do
+    source=$WORK/wav/$clip.wav
+    common=(--task gen --family ace_step --model "$FILE" --task-route cover-nofsq --audio "$source"
+      --text "$(clip_field "$clip" prompt)" --lyrics "[Instrumental]" --seed 42
+      --request-option bpm="$(clip_field "$clip" bpm)" --request-option enable_thinking=false)
+    for strength in 0.6 0.3; do
+      run "ace-$clip-nofsq$strength" "$clip" "cover-nofsq, strength $strength" "$source" "$WORK/ace3-$clip-$strength.wav" -- \
+        "${common[@]}" --request-option audio_cover_strength="$strength"
+    done
+    run "ace-$clip-nofsqNoise0.5" "$clip" "cover-nofsq, cover_noise_strength 0.5" "$source" "$WORK/ace3-$clip-noise.wav" -- \
+      "${common[@]}" --request-option cover_noise_strength=0.5
+  done
 else
   # Accompaniment: our melody-only draft in, real bass and drums out, mixed back with the melody.
   for clip in lofi-house metal ambient; do

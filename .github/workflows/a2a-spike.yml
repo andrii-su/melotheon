@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [ace2]
+        model: [ace3]
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
