@@ -12,6 +12,16 @@ export function handOverLeadMs(bars: number, bpm: number): number {
 }
 
 /**
+ * Milliseconds until the next plan should be composed: the lead time before the
+ * end of the loop that `startedAt` (possibly shifted back by a seek) is in.
+ */
+export function handOverDelayMs(now: number, startedAt: number, bars: number, bpm: number): number {
+  const duration = bars * 240_000 / bpm;
+  const remaining = duration - ((now - startedAt) % duration);
+  return Math.max(0, remaining - handOverLeadMs(bars, bpm));
+}
+
+/**
  * In endless mode, evolve the settings shortly before the playing arrangement
  * ends and queue the newly composed plan to follow it without a gap.
  *
@@ -41,10 +51,8 @@ export function useEndlessEvolution(
   useEffect(() => {
     if (!endless || status !== "playing" || active?.version !== 2 || startedAt === null) return;
     if (queued.current) return;
-    const duration = (active.bars * 240 / active.bpm) * 1000;
-    // When endless is switched on mid-playback, wait only for the end of the current loop.
-    const remaining = duration - ((performance.now() - startedAt) % duration);
-    const lead = handOverLeadMs(active.bars, active.bpm);
+    // When endless is switched on mid-playback (or after a seek), wait only for the end of the current loop.
+    const delay = handOverDelayMs(performance.now(), startedAt, active.bars, active.bpm);
     const revision = player.revision;
     const timer = window.setTimeout(() => {
       if (player.revision !== revision) return;
@@ -52,7 +60,7 @@ export function useEndlessEvolution(
       // Continue in the key the arrangement ended in: long arrangements modulate.
       const endKey = active.timeline[active.timeline.length - 1]?.key ?? active.key;
       evolve(tonicOfKeyName(endKey) ?? tonicOfKeyName(active.key) ?? 0);
-    }, Math.max(0, remaining - lead));
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [endless, status, active, startedAt, evolve]);
 
