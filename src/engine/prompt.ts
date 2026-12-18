@@ -146,18 +146,46 @@ const precededBy = (tokens: readonly string[], index: number, words: readonly st
   tokens.slice(Math.max(0, index - window), index)
     .some((token) => words.some((word) => exact ? token === word : token.startsWith(word)));
 
-/** Split a prompt into ordered segments at transition words and "from … to …". */
+/** True when the text names at least one style or emotion. */
+function namesMusic(text: string): boolean {
+  const tokens = tokenize(text);
+  return findAll(tokens, styleLexicon).length > 0 || findAll(tokens, emotionLexicon).length > 0;
+}
+
+/**
+ * Rewrite "from X to Y" (or "від X до Y") as "X then Y", but only when both X
+ * and the words after "to" (up to the next punctuation) name a style or
+ * emotion. "From the first bar to the last" stays ordinary text.
+ */
+function markFromTo(text: string, pattern: RegExp): string {
+  return text.replace(pattern, (match: string, lead: string, inner: string, tail: string, offset: number, whole: string) => {
+    const after = whole.slice(offset + match.length).split(/[,.;!?]/u)[0];
+    return namesMusic(inner) && namesMusic(after) ? `${lead}${inner} then${tail}` : match;
+  });
+}
+
+/**
+ * Split a prompt into ordered segments at transition words and "from … to …".
+ *
+ * A segment that names no style or emotion is merged into its neighbour, so
+ * phrases like "get into the zone" do not create an empty keyframe.
+ */
 export function splitSegments(prompt: string): string[][] {
-  const marked = prompt
-    .replace(/->|→|=>/g, " then ")
-    .replace(/\bfrom\b(.+?)\bto\b/giu, "$1 then ")
-    .replace(/(^|\s)від(\s.+?\s)до(\s)/giu, "$1$2 then$3");
-  const segments: string[][] = [[]];
+  const arrows = prompt.replace(/->|→|=>/g, " then ");
+  const marked = markFromTo(markFromTo(arrows, /(^|\s)from(\s.+?\s)to(\s)/giu), /(^|\s)від(\s.+?\s)до(\s)/giu);
+  const raw: string[][] = [[]];
   for (const token of tokenize(marked)) {
-    if (transitions.includes(token)) segments.push([]);
-    else segments[segments.length - 1].push(token);
+    if (transitions.includes(token)) raw.push([]);
+    else raw[raw.length - 1].push(token);
   }
-  return segments.filter((segment) => segment.length > 0);
+  const segments: string[][] = [];
+  for (const segment of raw.filter((tokens) => tokens.length > 0)) {
+    const meaningful = namesMusic(segment.join(" "));
+    if (!meaningful && segments.length > 0) segments[segments.length - 1].push(...segment);
+    else if (segments.length > 0 && !namesMusic(segments[segments.length - 1].join(" "))) segments[segments.length - 1].push(...segment);
+    else segments.push([...segment]);
+  }
+  return segments;
 }
 
 interface SegmentReading {
