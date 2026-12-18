@@ -14,7 +14,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | 4. Genres | merged (#38) |
 | Genre map | merged (#40; spec `docs/superpowers/specs/2026-12-18-genre-map-design.md`): owner decision, replaces the style sliders (and the earlier genre-chips idea); families for #38's genres added afterwards |
 | Audio-to-audio spike | done; #41 closed unmerged (report stays on branch `spike/a2a`, `spikes/a2a/README.md`) |
-| Auto effects and mix | `feat/auto-mix`: effects, levels and master follow the genre path and mood per bar; manual overrides with "back to auto" |
+| Auto effects and mix | #43: effects, levels and master follow the genre path and mood per bar; manual overrides with "back to auto" |
 | Import rendered audio (A/B, export) | next |
 | Local AI render (ACE-Step via audio.cpp) | after import: adapter + Mac script, then the render UI |
 
@@ -39,7 +39,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 
 ### Merge next (lowest risk first)
 
-1. `feat/auto-mix`: once its PR is open: playback-only. The plan schema
+1. #43 `feat/auto-mix`: playback-only. The plan schema
    gains an optional field, so stored plans stay valid. Nothing depends on it.
 
 Lesson (2026-12-18): #38 and #40 were each green but broke `main` together
