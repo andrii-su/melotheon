@@ -75,22 +75,58 @@ export const widePan: Record<Role, number> = {
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
+/** How much of each preset an instrument gets, 0–1 each; shares above 1 in total are scaled down. */
+export type EffectShares = Partial<Record<EffectPresetId, number>>;
+
+const parameterKeys = Object.keys(neutralEffects) as (keyof EffectParams)[];
+
+function presetTarget(preset: EffectPresetId, role: Role): EffectParams {
+  return { ...neutralEffects, ...effectPresets[preset], ...(preset === "wide" ? { pan: widePan[role] } : {}) };
+}
+
+/** The positive shares, in {@link effectPresetIds} order. */
+function positiveShares(shares: EffectShares): [EffectPresetId, number][] {
+  return effectPresetIds.flatMap((preset) => (shares[preset] ?? 0) > 0 ? [[preset, shares[preset]!] as [EffectPresetId, number]] : []);
+}
+
+/** The total of `shares`, capped at 1: how strongly the instrument is coloured. */
+export function sharesTotal(shares: EffectShares): number {
+  return Math.min(1, positiveShares(shares).reduce((sum, [, share]) => sum + share, 0));
+}
+
+/** The preset with the largest share, or "dry" when there is none. */
+export function dominantPreset(shares: EffectShares): EffectPresetId {
+  return positiveShares(shares).reduce<[EffectPresetId, number]>((best, entry) => entry[1] > best[1] ? entry : best, ["dry", 0])[0];
+}
+
+/**
+ * The effect parameters of several presets layered on `role`: each moves the
+ * sound from neutral towards its preset by its share.
+ */
+export function blendEffects(shares: EffectShares, role: Role): EffectParams {
+  const entries = positiveShares(shares);
+  const total = entries.reduce((sum, [, share]) => sum + share, 0);
+  const scale = total > 1 ? 1 / total : 1;
+  const targets = entries.map(([preset, share]) => ({ preset, share: share * scale, target: presetTarget(preset, role) }));
+  const blended = Object.fromEntries(parameterKeys.map((key) => [key, targets.reduce(
+    (value, { share, target }) => value + (target[key] - neutralEffects[key]) * share, neutralEffects[key],
+  )])) as unknown as EffectParams;
+  // Superdough rebuilds an orbit's reverb whenever its size changes, so the size does not follow the
+  // shares: it is the size of the preset that sends most to the reverb.
+  const reverb = targets.reduce<{ send: number; size: number }>(
+    (best, { share, target }) => share * target.room > best.send ? { send: share * target.room, size: target.roomSize } : best,
+    { send: 0, size: neutralEffects.roomSize },
+  );
+  return { ...blended, crushBits: Math.round(blended.crushBits), roomSize: reverb.size };
+}
+
 /**
  * The effect parameters of `preset` applied with `amount` to `role`.
  *
  * @param amount - 0 leaves the sound neutral, 1 is the full preset; values in between interpolate.
  */
 export function resolveEffects(preset: EffectPresetId, amount: number, role: Role): EffectParams {
-  const share = clamp01(amount);
-  const target: EffectParams = {
-    ...neutralEffects, ...effectPresets[preset], ...(preset === "wide" ? { pan: widePan[role] } : {}),
-  };
-  const mix = (key: keyof EffectParams) => neutralEffects[key] + (target[key] - neutralEffects[key]) * share;
-  const resolved = Object.fromEntries(
-    (Object.keys(neutralEffects) as (keyof EffectParams)[]).map((key) => [key, mix(key)]),
-  ) as unknown as EffectParams;
-  // Superdough rebuilds an orbit's reverb whenever its size changes, so the size does not follow the amount.
-  return { ...resolved, crushBits: Math.round(resolved.crushBits), roomSize: share > 0 ? target.roomSize : neutralEffects.roomSize };
+  return blendEffects({ [preset]: clamp01(amount) }, role);
 }
 
 /** One instrument's mixer settings. */
@@ -134,16 +170,8 @@ export function planEffectDefaults(plan: MusicPlan): EffectDefaults {
   return Object.fromEntries(plan.tracks.flatMap((track) => track.effect ? [[track.role, track.effect]] : []));
 }
 
-/**
- * Every role's strip: the untouched default, then the style's effect, then the user's overrides.
- * Overrides survive style changes; defaults follow the style of the plan they apply to.
- */
-export function effectiveStrips(defaults: EffectDefaults, overrides: MixerOverrides): Record<Role, Strip> {
-  return Object.fromEntries(roles.map((role) => [role, { ...defaultStrip, ...defaults[role], ...overrides[role] }])) as Record<Role, Strip>;
-}
-
 /** The gain a role plays at: 0 when muted or when another role is soloed, else its volume. */
-export function stripGain(strips: Record<Role, Strip>, role: Role): number {
+export function stripGain(strips: Readonly<Record<Role, Strip>>, role: Role): number {
   const strip = strips[role];
   if (strip.muted) return 0;
   if (roles.some((other) => strips[other].solo) && !strip.solo) return 0;

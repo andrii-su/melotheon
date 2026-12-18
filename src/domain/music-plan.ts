@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { effectPresetIds } from "../engine/effects";
 import { sectionKinds } from "../engine/form";
-import { roles, waveforms } from "../engine/styles";
+import { roles, StyleMixSchema, waveforms } from "../engine/styles";
 import { soundIds } from "../engine/instruments";
 import { modeIntervals, type ModeName } from "../engine/theory";
 
@@ -89,6 +89,8 @@ export const TimelineBarSchema = z.strictObject({
   valence: unit,
   arousal: unit,
   motif: z.array(z.string().max(20)).max(8),
+  /** The bar's genre mix, which the automatic mix follows. Absent in older plans. */
+  mix: StyleMixSchema.optional(),
 });
 
 export const MusicPlanV2Schema = z.strictObject({

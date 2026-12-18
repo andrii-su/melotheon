@@ -1,15 +1,21 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import type { MusicPlan } from "../domain/music-plan";
-import { effectiveStrips, planEffectDefaults, type MixerOverrides } from "../engine/effects";
+import { autoMixTimeline, mixBar, type AutoBar, type MasterOverrides } from "../engine/auto-mix";
+import type { MixerOverrides } from "../engine/effects";
 import { setLiveMix } from "../services/audio/live-mix";
 
+/** The automatic mix of every bar of `plan`, recomputed only when the plan changes. */
+export function useAutoMix(plan: MusicPlan | null): readonly AutoBar[] | null {
+  return useMemo(() => plan ? autoMixTimeline(plan) : null, [plan]);
+}
+
 /**
- * Keep the live mix in step with the effect defaults of the plan that plays
- * (so an endless chapter's new defaults arrive exactly at its hand-over, and
- * unapplied edits do not change what plays) and the user's mixer overrides.
+ * Keep the live mix in step with the plan that plays (so an endless chapter's
+ * automatic mix arrives exactly at its hand-over, and unapplied edits do not
+ * change what plays) and the user's mixer and master overrides.
  */
-export function useLiveMix(plan: MusicPlan | null, overrides: MixerOverrides): void {
+export function useLiveMix(auto: readonly AutoBar[] | null, overrides: MixerOverrides, master: MasterOverrides): void {
   useEffect(() => {
-    setLiveMix(effectiveStrips(plan ? planEffectDefaults(plan) : {}, overrides));
-  }, [plan, overrides]);
+    setLiveMix((auto ?? []).map((bar) => mixBar(bar, overrides, master)));
+  }, [auto, overrides, master]);
 }
