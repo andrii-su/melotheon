@@ -21,7 +21,8 @@ evolves over time (theory, styles, emotions, prompts, sections, UI).
 - PR 1 (#17): engine core (`src/engine/`).
 - PR 6 (#18): Hugging Face research, `docs/huggingface-models.md`.
 - PR 2 (#19): emotion model (`emotion.ts`) and styles (`styles.ts`).
-- PR 3: form, parts, arranger, MusicPlan v2 and Strudel v2 rendering.
+- PR 3 (#20): form, parts, arranger, MusicPlan v2 and Strudel v2 rendering.
+- PR 4: prompt parser, interpreter contract, LLM adapter, PromptPlanGenerator.
 
 ## Next
 
