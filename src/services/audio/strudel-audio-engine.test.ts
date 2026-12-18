@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { compileMusicPlan, StrudelAudioEngine, type CompiledPlan, type StrudelSession } from "./strudel-audio-engine";
+import { compileMusicPlan, startingAt, StrudelAudioEngine, type CompiledPlan, type StrudelSession } from "./strudel-audio-engine";
 import type { MusicPlan } from "../../domain/music-plan";
+import { compose } from "../../engine/arrange";
+import { emotionPresets } from "../../engine/emotion";
 
 const plan: MusicPlan = {
   version: 1, title: "Test", bpm: 120,
@@ -73,6 +75,37 @@ describe("MusicPlan v2 compilation", () => {
         ],
       }],
     });
+  });
+});
+
+const sixteenBars = compose({
+  seed: "seek", bars: 16, volume: 0.7, styles: [{ at: 0, mix: { house: 1 } }], emotion: [{ at: 0, emotion: emotionPresets.energetic }],
+});
+
+describe("startingAt", () => {
+  const compiled = compileMusicPlan(sixteenBars);
+
+  it("starts the compiled plan at the requested bar", () => {
+    const rotated = startingAt(compiled, 5);
+    expect(rotated.bars).toBe(16);
+    expect(rotated.cps).toBe(compiled.cps);
+    compiled.tracks.forEach((track, index) => {
+      if (!("bars" in track)) throw new Error("expected v2 tracks");
+      const moved = rotated.tracks[index];
+      if (!("bars" in moved)) throw new Error("expected v2 tracks");
+      for (let bar = 0; bar < 16; bar++) expect(moved.bars[bar]).toEqual(track.bars[(bar + 5) % 16]);
+    });
+  });
+
+  it("wraps bars outside the plan", () => {
+    expect(startingAt(compiled, -1)).toEqual(startingAt(compiled, 15));
+    expect(startingAt(compiled, 21)).toEqual(startingAt(compiled, 5));
+    expect(startingAt(compiled, 0)).toEqual(compiled);
+  });
+
+  it("leaves one-bar v1 plans unchanged", () => {
+    const v1 = compileMusicPlan(plan);
+    expect(startingAt(v1, 3)).toEqual(v1);
   });
 });
 

@@ -41,6 +41,23 @@ export function compileMusicPlan(input: MusicPlan): CompiledPlan {
   };
 }
 
+/**
+ * Rotate a compiled plan so it begins at `fromBar` and loops through the rest.
+ *
+ * @param fromBar - Any integer; wraps modulo the plan's length (negative counts from the end).
+ * @returns The same plan when it has one bar or `fromBar` wraps to 0.
+ */
+export function startingAt(plan: CompiledPlan, fromBar: number): CompiledPlan {
+  const offset = ((fromBar % plan.bars) + plan.bars) % plan.bars;
+  if (offset === 0) return plan;
+  return {
+    ...plan,
+    tracks: plan.tracks.map((track) => "bars" in track
+      ? { ...track, bars: [...track.bars.slice(offset), ...track.bars.slice(0, offset)] }
+      : track),
+  };
+}
+
 /** The browser/audio boundary, isolated so lifecycle tests need no sound device. */
 export interface StrudelSession {
   resume(): Promise<void>;
