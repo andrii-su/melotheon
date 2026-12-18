@@ -131,6 +131,17 @@ export function fragment(motif: Motif): Motif {
   return { notes: [...first, ...first.map((note) => ({ ...note, step: note.step + half }))] };
 }
 
+/**
+ * Shift a motif by whole octaves (7 degrees) so its average degree lies in
+ * [0, 7). Repeated mutations otherwise let a theme drift out of range.
+ */
+export function recenter(motif: Motif): Motif {
+  if (motif.notes.length === 0) return motif;
+  const mean = motif.notes.reduce((sum, note) => sum + note.degree, 0) / motif.notes.length;
+  const octaves = Math.floor(mean / 7);
+  return octaves === 0 ? motif : transpose(motif, -7 * octaves);
+}
+
 /** Names of the mutations {@link mutateMotif} can apply. */
 export type MutationName = "transpose" | "invert" | "retrograde" | "ornament" | "simplify" | "displace" | "fragment";
 
@@ -172,5 +183,5 @@ export function mutateMotif(rng: Rng, motif: Motif, intensity: number, allowed: 
     applied.push(name);
   }
   const notes = current.notes.map((note) => ({ ...note, degree: snapDegree(note.degree, allowed) }));
-  return { motif: { notes }, applied };
+  return { motif: recenter({ notes }), applied };
 }
