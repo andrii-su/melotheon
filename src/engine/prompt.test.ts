@@ -111,4 +111,17 @@ describe("parsePrompt", () => {
     expect(parsePrompt("лоуфай без джазу").intent.styles[0].mix).toEqual({ lofi: 1 });
     expect(parsePrompt("calm but not sad").intent.emotion[0].emotion).toEqual(emotionPresets.calm);
   });
+
+  it("splits from … to only between musical terms", () => {
+    const ordinary = parsePrompt("energetic from the first bar to the last, dark techno");
+    expect(ordinary.intent.emotion).toHaveLength(1);
+    expect(splitSegments("energetic from the first bar to the last, dark techno")).toHaveLength(1);
+    expect(splitSegments("від початку до кінця сумний джаз")).toHaveLength(1);
+    expect(splitSegments("from calm ambient to energetic techno")).toEqual([["calm", "ambient"], ["energetic", "techno"]]);
+  });
+
+  it("merges segments that name nothing into their neighbour", () => {
+    expect(splitSegments("get into the zone with dreamy ambient")).toEqual([["get", "the", "zone", "with", "dreamy", "ambient"]]);
+    expect(splitSegments("calm piano, then later epic drums")).toEqual([["calm", "piano"], ["epic", "drums"]]);
+  });
 });
