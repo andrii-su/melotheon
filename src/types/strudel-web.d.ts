@@ -17,7 +17,13 @@ declare module "@strudel/web" {
     filterWhen(test: (begin: { valueOf(): number }) => boolean): Pattern;
   }
   interface Repl {
-    scheduler: { now(): number };
+    scheduler: {
+      now(): number;
+      /** Cycle where the last scheduler tick's query ended (Cyclist internals). */
+      lastEnd?: number;
+      /** Cycle where the last scheduler tick's query began (Cyclist internals). */
+      lastBegin?: number;
+    };
     setCps(cps: number): unknown;
     setPattern(pattern: Pattern, autostart: boolean): Promise<unknown>;
   }

@@ -18,7 +18,8 @@ export function handOverLeadMs(bars: number, bpm: number): number {
  * The evolve timer uses wall-clock time from `startedAt`, like the playhead;
  * the switch itself happens on the audio scheduler at the loop boundary. Any
  * newer play or stop request (tracked by the player's revision) cancels a
- * pending hand-over.
+ * pending hand-over; switching endless off re-queues the playing plan, so it
+ * loops instead.
  *
  * @param draft - The plan composed from the current settings, or null when they cannot be composed.
  * @param active - The plan the player is playing.
@@ -31,9 +32,15 @@ export function useEndlessEvolution(
   const evolve = useStudioStore((state) => state.evolve);
   /** Player revision at which a hand-over was requested, or null. */
   const pending = useRef<number | null>(null);
+  /** A continuation is queued and has not started yet. */
+  const queued = useRef(false);
+
+  // The queued plan has started (or playback changed): a new hand-over may be planned.
+  useEffect(() => { queued.current = false; }, [active, status, startedAt]);
 
   useEffect(() => {
     if (!endless || status !== "playing" || active?.version !== 2 || startedAt === null) return;
+    if (queued.current) return;
     const duration = (active.bars * 240 / active.bpm) * 1000;
     // When endless is switched on mid-playback, wait only for the end of the current loop.
     const remaining = duration - ((performance.now() - startedAt) % duration);
@@ -61,6 +68,13 @@ export function useEndlessEvolution(
     }
     if (draft === active) return;
     pending.current = null;
+    queued.current = true;
     void player.continueWith(draft);
   }, [endless, status, draft, active]);
+
+  useEffect(() => {
+    if (endless || !queued.current || status !== "playing" || active === null) return;
+    // Endless was switched off after the next plan was queued: loop the playing plan instead.
+    void player.continueWith(active);
+  }, [endless, status, active]);
 }
