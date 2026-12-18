@@ -282,7 +282,8 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
     .map((role) => {
       const { brightness: _unused, sound, ...synth } = overall.timbres[role];
       const timbre = sound !== undefined && request.instruments !== "synth" ? { ...synth, sound } : synth;
-      return { id: role, role, timbre, gain: roleGains[role] * request.volume, bars: bars[role]! };
+      const gain = Math.min(1, roleGains[role] * overall.levels[role] * request.volume);
+      return { id: role, role, timbre, gain, bars: bars[role]! };
     });
   const opening = plans[0].key;
   return MusicPlanV2Schema.parse({
