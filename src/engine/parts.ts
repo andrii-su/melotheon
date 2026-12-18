@@ -111,8 +111,17 @@ function walkDegree(root: number, index: number): number {
 }
 
 /**
- * Bass line following each chord root in the style's bass pattern, lowered by
- * the style's tuning (never below MIDI 0).
+ * The bass's shift for a tuning: whole octaves only (−7 drops an octave, −2
+ * none), so it keeps the chord's note name while power chords move within
+ * their register.
+ */
+function tunedOctaves(tuning: number): number {
+  return 12 * Math.round(tuning / 12);
+}
+
+/**
+ * Bass line following each chord root in the style's bass pattern, an octave
+ * lower for low tunings (never below MIDI 0).
  */
 export function bassPart(context: BarContext): NoteEvent[] {
   const { key, style } = context;
@@ -128,7 +137,7 @@ export function bassPart(context: BarContext): NoteEvent[] {
       const length = style.bassStyle === "funk" ? Math.min(2, next - step) : next - step;
       return {
         step, length,
-        pitches: [Math.max(0, degreeToMidi(key, degree, 2) + octaveUp + style.tuning)],
+        pitches: [Math.max(0, degreeToMidi(key, degree, 2) + octaveUp + tunedOctaves(style.tuning))],
         velocity: index === 0 ? 0.95 : 0.8,
         ...(slide.glide === undefined ? {} : { glide: slide.glide }),
       };

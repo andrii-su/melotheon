@@ -111,10 +111,11 @@ describe("808 and funk bass", () => {
     expect(events.every((event) => event.length <= 2)).toBe(true);
   });
 
-  it("shifts the bass by the tuning and never below MIDI 0", () => {
+  it("lowers the bass by whole octaves only, so it stays on the chord root, and never below MIDI 0", () => {
     const house = blendStyles({ house: 1 });
     const plain = bassPart(barContext(house))[0].pitches[0];
-    expect(bassPart(barContext({ ...house, tuning: -7 }))[0].pitches[0]).toBe(plain - 7);
+    expect(bassPart(barContext({ ...house, tuning: -7 }))[0].pitches[0]).toBe(plain - 12);
+    expect(bassPart(barContext({ ...house, tuning: -2 }))[0].pitches[0]).toBe(plain);
     const low = bassPart({ ...barContext({ ...house, tuning: -12 }), key: { tonic: 0, mode: "locrian" }, slots: [{ chord: { root: -20, size: 3 }, step: 0, length: 16 }] });
     expect(low[0].pitches[0]).toBeGreaterThanOrEqual(0);
   });

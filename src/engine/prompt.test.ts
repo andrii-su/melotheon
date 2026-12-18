@@ -154,13 +154,13 @@ describe("new genres", () => {
       ["dark trap beat", "trap"], ["реп біт", "hiphop"], ["boom bap", "hiphop"], ["хіп хоп", "hiphop"],
       ["дезкор", "deathcore"], ["death metal", "deathcore"], ["фанк", "funk"], ["регетон", "reggaeton"],
       ["drill", "drill"], ["дріл", "drill"], ["поп", "pop"], ["pop song", "pop"], ["phonk", "phonk"], ["фонк", "phonk"],
-      ["трап", "trap"], ["reggaeton", "reggaeton"], ["funky", "funk"],
+      ["трап", "trap"], ["reggaeton", "reggaeton"], ["funky", "funk"], ["disco", "funk"], ["дискотека", "funk"], ["попса", "pop"],
     ];
     for (const [prompt, style] of cases) expect(styleOf(prompt), prompt).toEqual([style]);
   });
 
   it("does not read ordinary words as genres", () => {
-    for (const prompt of ["rapid", "trapped", "попереду", "popular"]) {
+    for (const prompt of ["rapid", "trapped", "попереду", "popular", "discordant", "discover", "дискомфортний", "попсувати"]) {
       expect(parsePrompt(prompt).matches.filter((match) => match.category === "style"), prompt).toEqual([]);
     }
   });

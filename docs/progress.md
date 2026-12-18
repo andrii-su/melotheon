@@ -79,10 +79,12 @@ merge resolution.
 - Open: the breaks property test from #35 loops over every style; with 19
   styles it takes about 45 s. Recommended: keep it (CI has time), or sample
   styles per seed if it becomes slow.
-- Open: with 19 genres the style mixer is a long list, especially on a
-  phone (`docs/screenshots/genres-mobile.png`). Recommended for Part 5:
-  show only styles with weight plus an "add genre" picker grouped by family
-  (electronic, hip hop, metal, band).
+- Owner (2026-12-18): the style sliders should become a more convenient
+  interface. With 19 genres the list is long, especially on a phone
+  (`docs/screenshots/genres-mobile.png`). Plan for Part 5: genre chips
+  grouped by family (electronic, hip hop, metal, band, calm); tapping a chip
+  adds it, and only chosen genres show a compact weight control
+  (touch / half / lead); the end mix of a crossfade uses the same chips.
 - Open: genre character is tuned by measurement and theory, not by ear.
   Recommended: a listening pass on trap, drill and phonk 808 levels.
 

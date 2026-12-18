@@ -62,9 +62,9 @@ const styleLexicon: readonly Lexeme<StyleId>[] = [
   { value: "trap", stems: ["trap$", "трап$", "трепу$", "треп$"] },
   { value: "drill", stems: ["drill", "дрил", "дріл"] },
   { value: "phonk", stems: ["phonk", "фонк"] },
-  { value: "funk", stems: ["funk", "фанк", "disco", "диско"] },
+  { value: "funk", stems: ["funk", "фанк", "disco$", "диско$", "дискотек"] },
   { value: "reggaeton", stems: ["reggaeton", "регетон", "реггетон", "реґетон", "dembow", "дембоу"] },
-  { value: "pop", stems: ["pop$", "pop music", "поп$", "попс"] },
+  { value: "pop", stems: ["pop$", "pop music", "поп$", "попса$", "попсу$", "попсов"] },
   { value: "metal", stems: ["heavy metal", "metal", "hard rock", "rock$", "хеві метал", "метал", "хард рок", "рок$"] },
   { value: "cinematic", stems: ["cinematic", "soundtrack", "score", "orchestral", "film", "кіно", "кінематограф", "саундтрек", "оркестр", "фільм"] },
 ];

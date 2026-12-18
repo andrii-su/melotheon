@@ -60,6 +60,19 @@ describe("new genres", () => {
     expect(snareSteps.filter((step) => step % 2 === 1).length).toBeGreaterThanOrEqual(6);
   });
 
+  it("keep the bass on the chord root when deathcore is tuned or blended in", () => {
+    for (const mix of [{ deathcore: 1 }, { metal: 1, deathcore: 0.35 }, { metal: 0.9, deathcore: 0.1 }]) {
+      const composed = compose({ seed: "tuned", bars: 32, volume: 0.7, tonic: 0, styles: [{ at: 0, mix }], emotion: [{ at: 0, emotion: neutral }] });
+      const bass = track(composed, "bass")!.bars;
+      const chords = track(composed, "chords")!.bars;
+      bass.forEach((bar, index) => {
+        const [first] = bar.events;
+        const [chord] = chords[index].events;
+        if (first?.step === 0 && chord?.step === 0) expect((((first.pitches[0] - chord.pitches[0]) % 12) + 12) % 12, `${JSON.stringify(mix)} bar ${index}`).toBe(0);
+      });
+    }
+  });
+
   it("roll trap hats and slide its 808s", () => {
     const composed = plan("trap", 64);
     expect(track(composed, "hat")!.bars.some((bar) => bar.events.some((event) => event.roll !== undefined))).toBe(true);
