@@ -65,6 +65,7 @@ describe("map point to mix", () => {
 
   it("labels a mix with rounded shares, heaviest first", () => {
     expect(mixLabel({ house: 0.4, lofi: 0.6 })).toBe("Lo-fi 60% · House 40%");
+    expect(mixLabel({ ambient: 0.998, techno: 0.002 })).toBe("Ambient 100%");
   });
 });
 

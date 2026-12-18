@@ -10,7 +10,7 @@ import {
 import type { MusicIntent } from "../engine/prompt";
 import { flowAt, flowEmotion, flowMix, flowShape, flowTonic } from "../engine/flow";
 import { createRng } from "../engine/random";
-import { genreLayout, mixAtPoint, pathKeyframes, pathTimeline, pointOfMix, type MapKeyframe } from "../engine/genre-map";
+import { genreLayout, mixAtPoint, pathKeyframes, pathTimeline, type MapKeyframe } from "../engine/genre-map";
 import { normalizeMix, type Role, type StyleMix, type StyleTimeline } from "../engine/styles";
 
 /** Everything the studio UI edits. */
@@ -42,9 +42,9 @@ export interface StudioSettings {
   readonly instruments: "sampled" | "synth";
 }
 
-const defaultPath = pathKeyframes([pointOfMix({ lofi: 1, ambient: 0.5 }), pointOfMix({ house: 1, lofi: 0.4 })]);
+const defaultPath = pathKeyframes([genreLayout().lofi, genreLayout().house]);
 
-/** Initial studio settings: a path from lo-fi and ambient towards house. */
+/** Initial studio settings: a path from lo-fi to house. */
 export const defaultStudioSettings: StudioSettings = {
   prompt: "",
   startMix: mixAtPoint(defaultPath[0]),

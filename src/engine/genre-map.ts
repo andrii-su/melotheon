@@ -149,10 +149,11 @@ export function pointOfMix(mix: StyleMix, layout: Readonly<Record<StyleId, MapPo
   );
 }
 
-/** A mix as text, heaviest first: "Lo-fi 60% · House 40%". */
+/** A mix as text, heaviest first, without shares that round to 0%: "Lo-fi 60% · House 40%". */
 export function mixLabel(mix: StyleMix): string {
   return normalizeMix(mix)
     .sort((a, b) => b[1] - a[1] || styleIds.indexOf(a[0]) - styleIds.indexOf(b[0]))
+    .filter(([, weight], index) => index === 0 || Math.round(weight * 100) > 0)
     .map(([id, weight]) => `${styleProfiles[id].label} ${Math.round(weight * 100)}%`)
     .join(" · ");
 }
@@ -180,10 +181,11 @@ function douglasPeucker(points: readonly MapPoint[], tolerance: number): MapPoin
 
 /**
  * Simplify a drawn stroke to at most `max` points with Ramer–Douglas–Peucker,
- * doubling the tolerance until it fits. Both endpoints are kept.
+ * from a tolerance of 1% of the map, doubling it until the stroke fits. Both endpoints are kept.
  */
 export function simplifyPath(points: readonly MapPoint[], max = MAX_KEYFRAMES): MapPoint[] {
-  let tolerance = 0.002;
+  // Start at 1% of the map: hand wobble is not a journey.
+  let tolerance = 0.01;
   let simple = douglasPeucker(points, tolerance);
   while (simple.length > max) {
     tolerance *= 2;
