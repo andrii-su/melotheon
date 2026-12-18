@@ -1,4 +1,4 @@
-import { initStrudel, initAudio, setAudioContext, note, s, stack, cat, hush, type Pattern } from "@strudel/web";
+import { initStrudel, initAudio, note, s, stack, cat, hush, type Pattern } from "@strudel/web";
 import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan, StrudelSession } from "./strudel-audio-engine";
 import type { CompiledTrackV2 } from "./strudel-patterns";
@@ -69,7 +69,8 @@ export function createStrudelSession(): Promise<StrudelSession> {
   const context = new AudioContext();
   // Explicit resume also handles keyboard activation, unlike Strudel's mousedown hook.
   const resumed = context.resume();
-  setAudioContext(context);
+  // initStrudel hands the context to superdough. Setting it here as well makes
+  // superdough 1.4 close it as the "previous" context on the second call.
   sharedSession = (async () => {
     const [repl] = await Promise.all([initStrudel({ audioContext: context }), resumed]);
     await initAudio();

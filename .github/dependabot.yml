@@ -5,6 +5,12 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    groups:
+      # @strudel/soundfonts must share @strudel/web's core and superdough,
+      # or sampled instruments register where the player never looks.
+      strudel:
+        patterns:
+          - "@strudel/*"
 
   - package-ecosystem: "cargo"
     directory: "/src-tauri"
