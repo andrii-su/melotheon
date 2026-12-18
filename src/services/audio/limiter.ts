@@ -1,8 +1,8 @@
 /**
- * Master safety stage. A compressor alone lets fast transients overshoot
- * (measured peaks of 1.16 with every instrument on Overdrive at double
- * volume), so a soft clipper follows it: unchanged below the knee, a smooth
- * curve that never reaches full scale above it.
+ * Master safety stage: a soft clipper, unchanged below the knee and a smooth
+ * curve that never reaches full scale above it. A DynamicsCompressor was
+ * tried first: it let transients reach 1.16, and its automatic makeup gain
+ * made every track louder and pump on the kick.
  */
 
 /** Input range the clipper handles, as a multiple of full scale; a pre-gain of 1 / headroom maps it onto the shaper's [-1, 1]. */
@@ -26,13 +26,12 @@ export function softClipCurve(samples: number): Float32Array<ArrayBuffer> {
 }
 
 /**
- * Insert compressor → pre-gain → soft clipper between `source` and the speakers.
- * The curve already outputs the real amplitude, so no gain follows the clipper.
+ * Insert pre-gain → soft clipper between `source` and the speakers. The curve
+ * already outputs the real amplitude, so no gain follows the clipper.
  */
 export function connectMasterLimiter(context: AudioContext, source: AudioNode): void {
-  const compressor = new DynamicsCompressorNode(context, { threshold: -6, knee: 0, ratio: 20, attack: 0.001, release: 0.25 });
   const toShaper = new GainNode(context, { gain: 1 / CLIP_HEADROOM });
   const clipper = new WaveShaperNode(context, { curve: softClipCurve(4097), oversample: "4x" });
   source.disconnect();
-  source.connect(compressor).connect(toShaper).connect(clipper).connect(context.destination);
+  source.connect(toShaper).connect(clipper).connect(context.destination);
 }

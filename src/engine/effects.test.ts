@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { compose } from "./arrange";
 import {
-  defaultStrip, effectiveStrips, effectPresetIds, MixerOverridesSchema, neutralEffects, resolveEffects, stripGain,
+  defaultStrip, effectiveStrips, effectPresetIds, MixerOverridesSchema, neutralEffects, planEffectDefaults, resolveEffects,
+  stripGain, styleEffectDefaults,
 } from "./effects";
+import { emotionPresets } from "./emotion";
 import { roles, styleIds, styleProfiles } from "./styles";
 
 describe("resolveEffects", () => {
@@ -32,30 +35,30 @@ describe("resolveEffects", () => {
 
 describe("strips", () => {
   it("layers user overrides over style defaults", () => {
-    expect(effectiveStrips({ metal: 1 }, {}).chords).toMatchObject({ preset: "overdrive", amount: 0.7 });
-    expect(effectiveStrips({ metal: 1 }, { chords: { amount: 0.2 } }).chords).toMatchObject({ preset: "overdrive", amount: 0.2 });
-    expect(effectiveStrips({ metal: 1 }, {}).kick).toEqual(defaultStrip);
+    expect(effectiveStrips(styleEffectDefaults({ metal: 1 }), {}).chords).toMatchObject({ preset: "overdrive", amount: 0.7 });
+    expect(effectiveStrips(styleEffectDefaults({ metal: 1 }), { chords: { amount: 0.2 } }).chords).toMatchObject({ preset: "overdrive", amount: 0.2 });
+    expect(effectiveStrips(styleEffectDefaults({ metal: 1 }), {}).kick).toEqual(defaultStrip);
   });
 
   it("plays dry when no style is selected", () => {
-    expect(effectiveStrips({}, {}).pad).toEqual(defaultStrip);
-    expect(effectiveStrips({ ambient: 0 }, { lead: { volume: 0.5 } }).lead.volume).toBe(0.5);
+    expect(effectiveStrips(styleEffectDefaults({}), {}).pad).toEqual(defaultStrip);
+    expect(effectiveStrips(styleEffectDefaults({ ambient: 0 }), { lead: { volume: 0.5 } }).lead.volume).toBe(0.5);
   });
 
   it("keeps overrides when the style changes", () => {
     const overrides = { pad: { preset: "tape" as const } };
-    expect(effectiveStrips({ ambient: 1 }, overrides).pad.preset).toBe("tape");
-    expect(effectiveStrips({ house: 1 }, overrides).pad.preset).toBe("tape");
+    expect(effectiveStrips(styleEffectDefaults({ ambient: 1 }), overrides).pad.preset).toBe("tape");
+    expect(effectiveStrips(styleEffectDefaults({ house: 1 }), overrides).pad.preset).toBe("tape");
   });
 
   it("mutes, and solo silences the others", () => {
-    const soloLead = effectiveStrips({ house: 1 }, { lead: { solo: true, volume: 0.8 } });
+    const soloLead = effectiveStrips(styleEffectDefaults({ house: 1 }), { lead: { solo: true, volume: 0.8 } });
     expect(stripGain(soloLead, "lead")).toBe(0.8);
     expect(stripGain(soloLead, "bass")).toBe(0);
-    const mutedSolo = effectiveStrips({ house: 1 }, { lead: { solo: true, muted: true } });
+    const mutedSolo = effectiveStrips(styleEffectDefaults({ house: 1 }), { lead: { solo: true, muted: true } });
     expect(stripGain(mutedSolo, "lead")).toBe(0);
     expect(stripGain(mutedSolo, "bass")).toBe(0);
-    expect(stripGain(effectiveStrips({ house: 1 }, {}), "bass")).toBe(1);
+    expect(stripGain(effectiveStrips(styleEffectDefaults({ house: 1 }), {}), "bass")).toBe(1);
   });
 
   it("every style default names a preset and a valid amount", () => {
@@ -66,6 +69,15 @@ describe("strips", () => {
         expect(effect.amount).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it("reads the defaults the playing plan was composed with", () => {
+    const plan = compose({
+      seed: "fx", bars: 8, volume: 0.7, styles: [{ at: 0, mix: { doom: 1 } }], emotion: [{ at: 0, emotion: emotionPresets.calm }],
+    });
+    const defaults = planEffectDefaults(plan);
+    for (const track of plan.tracks) expect(defaults[track.role]).toEqual(styleEffectDefaults({ doom: 1 })[track.role]);
+    expect(planEffectDefaults({ version: 1, title: "v1", bpm: 100, tracks: [{ id: "a", instrument: "sine", notes: [60], gain: 0.2 }] })).toEqual({});
   });
 
   it("validates overrides", () => {

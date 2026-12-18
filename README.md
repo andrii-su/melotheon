@@ -148,8 +148,9 @@ time; nobody has listened to the output yet.
    Overdrive, Lo-fi tape, Telephone, Wide) with an amount, volume, mute and
    solo. Styles bring defaults (metal guitars overdriven, ambient pads in
    reverb, lo-fi on tape); "Reset to style" drops your change. Everything
-   applies live while playing and never changes the composition. A master
-   limiter and soft clipper keep loud settings from clipping.
+   applies live while playing and never changes the composition. Presets
+   keep the instrument's level, and a soft clipper on the master keeps loud
+   settings from clipping.
 6. **Timeline:** sections, energy and tension curves, instrument activity and
    per-bar chord, mode, style and motif changes; a playhead follows playback.
 

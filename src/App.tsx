@@ -19,7 +19,9 @@ export function App() {
   const { plan: activePlan, status, startedAt } = usePlayerStore();
   const currentBar = usePlayhead(activePlan, status, startedAt);
   useEndlessEvolution(plan, activePlan, status, startedAt);
-  useLiveMix(settings.startMix, settings.mixer);
+  // The mixer acts on what plays; before playback it shows the composed plan.
+  const mixedPlan = activePlan?.version === 2 && status === "playing" ? activePlan : plan;
+  useLiveMix(mixedPlan, settings.mixer);
   // The playhead belongs to the playing plan; show it only when that is the one on screen.
   const timelineBar = activePlan === plan ? currentBar : null;
   return (
@@ -43,7 +45,7 @@ export function App() {
           <StyleMixer />
           <EmotionSpectrum />
           <ArrangementControls />
-          <EffectsControls plan={plan} />
+          <EffectsControls plan={mixedPlan} />
           {plan && <Timeline plan={plan} currentBar={timelineBar} />}
         </div>
         <aside className="studio-side">

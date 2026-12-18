@@ -1,18 +1,18 @@
 import type { MusicPlanV2 } from "../domain/music-plan";
-import { effectiveStrips, effectPresetIds, effectPresetLabels, type EffectPresetId } from "../engine/effects";
+import { effectiveStrips, effectPresetIds, effectPresetLabels, planEffectDefaults, type EffectPresetId } from "../engine/effects";
 import { roles } from "../engine/styles";
 import { useStudioStore } from "../state/studio-store";
 import { roleLabels } from "./role-labels";
 
 interface EffectsControlsProps {
-  /** The composed plan; only its instruments are listed. */
+  /** The plan being mixed (the playing one, else the composed one); its instruments and defaults are shown. */
   plan: MusicPlanV2 | null;
 }
 
 /** Per-instrument effect preset, amount, volume, mute and solo; changes apply live while playing. */
 export function EffectsControls({ plan }: EffectsControlsProps) {
   const { settings, setStrip, resetStrip } = useStudioStore();
-  const strips = effectiveStrips(settings.startMix, settings.mixer);
+  const strips = effectiveStrips(plan ? planEffectDefaults(plan) : {}, settings.mixer);
   const present = roles.filter((role) => !plan || plan.tracks.some((track) => track.role === role));
   return (
     <section className="panel" aria-labelledby="effects-title">

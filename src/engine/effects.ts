@@ -4,6 +4,7 @@
  * role. Pure data and functions; the audio layer applies the values live.
  */
 import { z } from "zod";
+import type { MusicPlan } from "../domain/music-plan";
 import { dominantStyle, roles, styleProfiles, type Role, type StyleMix } from "./styles";
 
 /** Effect presets, from none to strongly coloured. */
@@ -117,19 +118,27 @@ export const MixerOverridesSchema = z.partialRecord(z.enum(roles), z.strictObjec
 /** Only the strip fields the user changed, per role. */
 export type MixerOverrides = z.infer<typeof MixerOverridesSchema>;
 
+/** A default effect preset and amount per role. */
+export type EffectDefaults = Partial<Record<Role, { readonly preset: EffectPresetId; readonly amount: number }>>;
+
 /** The dominant style's default effect per role. */
-export function styleEffectDefaults(mix: StyleMix): Partial<Record<Role, { preset: EffectPresetId; amount: number }>> {
+export function styleEffectDefaults(mix: StyleMix): EffectDefaults {
   // With no style selected there is nothing to compose; strips stay dry rather than throwing.
   if (!Object.values(mix).some((weight) => (weight ?? 0) > 0)) return {};
   return styleProfiles[dominantStyle(mix)].effects ?? {};
 }
 
+/** The default effects a plan was composed with (none for v1 plans). */
+export function planEffectDefaults(plan: MusicPlan): EffectDefaults {
+  if (plan.version !== 2) return {};
+  return Object.fromEntries(plan.tracks.flatMap((track) => track.effect ? [[track.role, track.effect]] : []));
+}
+
 /**
  * Every role's strip: the untouched default, then the style's effect, then the user's overrides.
- * Overrides survive style changes; defaults follow the style.
+ * Overrides survive style changes; defaults follow the style of the plan they apply to.
  */
-export function effectiveStrips(mix: StyleMix, overrides: MixerOverrides): Record<Role, Strip> {
-  const defaults = styleEffectDefaults(mix);
+export function effectiveStrips(defaults: EffectDefaults, overrides: MixerOverrides): Record<Role, Strip> {
   return Object.fromEntries(roles.map((role) => [role, { ...defaultStrip, ...defaults[role], ...overrides[role] }])) as Record<Role, Strip>;
 }
 
