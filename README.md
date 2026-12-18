@@ -135,5 +135,7 @@ applied with Apply & replay. The arrangement loops at the end, unless
 **Evolve endlessly** is on: then each finished arrangement hands over to a
 continuation that starts where the emotional journey ended, drifts the
 emotion and style mix, and keeps the key (sometimes moving a fourth or fifth).
+The next arrangement is composed shortly before the current one ends and
+starts exactly on its last bar line, without stopping the audio.
 The controls follow the evolution. The same
 settings and seed always give the same music.

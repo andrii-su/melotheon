@@ -13,6 +13,7 @@ Agent notes. Product overview in `README.md`, design in `docs/ARCHITECTURE.md`, 
 - `src/engine/` is pure and seeded: all randomness goes through `createRng(seed).fork(label)`; never use `Math.random` there. `compose()` must stay deterministic and always produce a plan that passes `MusicPlanV2Schema` (the review fuzzed 900 requests; keep that property).
 - Strudel cannot be imported in Node/vitest (`@kabelsalat/web` has only a browser build), so test the mini-notation strings, and check playback in headless Chromium: `npx vite --port <free port>` plus the Playwright MCP. Port 1420 may be taken by another session.
 - Do not render long tracks as one `<bar1 bar2 …>` mini-notation string: it costs ~80 ms per scheduler query and starves the audio scheduler. The session joins per-bar patterns with `cat()`.
+- Endless hand-over is gapless: `StrudelSession.continueWith` stacks the old pattern (events before the boundary) with the new one shifted by `late(boundary)`, then sets `setCps` and the plain new pattern by timers after the boundary. `cat()` indexes bars by absolute cycle, which is why `late(boundary)` starts the new plan at its first bar.
 - Keep npm's cache in `/workspace`: `export npm_config_cache=/workspace/.npm-cache` (home has little free space).
 
 ## CI security

@@ -26,6 +26,27 @@ export class PlayerController {
     }
   }
 
+  /**
+   * Queue `plan` to follow the playing plan seamlessly. The store switches to
+   * it when it actually starts; a later play or stop cancels the switch.
+   */
+  async continueWith(plan: MusicPlan): Promise<void> {
+    const revision = ++this.current;
+    const store = usePlayerStore.getState();
+    try {
+      const seconds = await this.engine.continueWith(plan);
+      if (revision !== this.current) return;
+      // Timers fire late; the audio clock does not, so record the exact start.
+      const startsAt = performance.now() + seconds * 1000;
+      setTimeout(() => {
+        if (revision === this.current) usePlayerStore.getState().beginPlan(plan, startsAt);
+      }, seconds * 1000);
+    } catch (error) {
+      if (revision !== this.current || (error instanceof DOMException && error.name === "AbortError")) return;
+      store.setError(error instanceof Error ? error.message : "Unable to continue playback");
+    }
+  }
+
   async stop(): Promise<void> {
     const revision = ++this.current;
     const store = usePlayerStore.getState();
