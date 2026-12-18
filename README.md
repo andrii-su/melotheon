@@ -7,7 +7,8 @@ the same frontend in a Tauri 2 desktop application.
 
 The Web app is a generative music studio. A seeded engine (`src/engine/`)
 composes multi-section arrangements (intro, build, drop, break, outro) that
-evolve over time: motifs mutate, progressions vary, styles crossfade, and an
+evolve over time: motifs mutate, progressions develop phrase by phrase and
+modulate in longer pieces, styles crossfade, and an
 emotion curve shapes tempo, harmony, density and timbre. Strudel plays the
 result with recorded instruments where a style calls for them (piano, guitars,
 basses, sax, strings, brass, drum machines and an acoustic kit) and built-in

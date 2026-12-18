@@ -67,6 +67,13 @@ and per-decision forks, so equal requests give equal plans.
   density), keyframed curves and journeys, mapping to musical parameters.
 - `styles`: genre profiles, weighted blending, crossfading style timelines.
 - `form`: sections and their energy/tension arc.
+- `harmonic-plan`: harmony across the piece. A section's chords develop
+  phrase by phrase (A, A′, B, A″ …: varied returns of the section's theme
+  plus new contrast phrases), recurring sections vary their earlier theme
+  further, builds speed up their harmony in the last phrase, and pieces of
+  32+ bars modulate at builds, drops or breaks (one change per 32 bars, often
+  a whole-step lift for the last drop, back home for the outro). Each
+  timeline bar records its key.
 - `parts`, `arrange`: `compose(CompositionRequest)` → validated MusicPlan v2.
   Per bar: emotion curve × section arc → parameters; per section: mode,
   progression (recurring sections vary theirs) and an evolving motif; per
