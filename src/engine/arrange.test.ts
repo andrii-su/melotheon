@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MusicPlanV2Schema } from "../domain/music-plan";
-import { compose, type CompositionRequest } from "./arrange";
+import { compose, rhythmRoles, type CompositionRequest } from "./arrange";
 import { createJourney, emotionPresets } from "./emotion";
 
 const request: CompositionRequest = {
@@ -137,5 +137,29 @@ describe("harmony over the piece", () => {
     const plan = compose(request);
     expect(plan.timeline.every((bar) => typeof bar.key === "string")).toBe(true);
     expect(plan.timeline[0].key).toBe(plan.key);
+  });
+
+  describe("breaks", () => {
+    const ambient: CompositionRequest = {
+      seed: "b1", bars: 64, volume: 0.8, styles: [{ at: 0, mix: { ambient: 1 } }], emotion: [{ at: 0, emotion: emotionPresets.calm }],
+    };
+    const sounding = (plan: ReturnType<typeof compose>, from: number, to: number) => plan.tracks
+      .filter((track) => track.bars.slice(from, to).some((bar) => bar.events.length > 0));
+
+    it("keeps a rhythm role and a second instrument in every break phrase", () => {
+      const plan = compose(ambient);
+      const breaks = plan.sections.filter((section) => section.kind === "break");
+      expect(breaks.length).toBeGreaterThan(0);
+      for (const section of breaks) {
+        const tracks = sounding(plan, section.startBar, section.startBar + section.bars);
+        expect(tracks.length).toBeGreaterThanOrEqual(2);
+        expect(tracks.some((track) => rhythmRoles.includes(track.role))).toBe(true);
+      }
+    });
+
+    it("never brings back a role the user switched off", () => {
+      const plan = compose({ ...ambient, roles: { hat: 0, bass: 0, kick: 0, snare: 0 } });
+      expect(plan.tracks.map((track) => track.role).filter((role) => rhythmRoles.includes(role))).toEqual([]);
+    });
   });
 });

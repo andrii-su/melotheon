@@ -58,7 +58,7 @@ const sectionRoleWeights: Record<SectionKind, Record<Role, number>> = {
   intro: { kick: 0, snare: 0, hat: 0.5, bass: 0.5, pad: 1, chords: 0.6, arp: 0.7, lead: 0.3 },
   build: { kick: 0.8, snare: 0.7, hat: 1, bass: 1, pad: 0.8, chords: 0.9, arp: 1, lead: 0.6 },
   drop: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0.6, chords: 1, arp: 1, lead: 1 },
-  break: { kick: 0, snare: 0, hat: 0.3, bass: 0.5, pad: 1, chords: 0.7, arp: 0.5, lead: 1 },
+  break: { kick: 0.25, snare: 0, hat: 0.7, bass: 0.8, pad: 1, chords: 0.7, arp: 0.6, lead: 1 },
   outro: { kick: 0.4, snare: 0.2, hat: 0.5, bass: 0.6, pad: 1, chords: 0.6, arp: 0.5, lead: 0.3 },
 };
 
@@ -181,6 +181,8 @@ function chordSlots(progression: readonly Chord[], barInSection: number, rhythm:
 }
 
 const melodicRoles: readonly Role[] = ["pad", "chords", "lead", "arp"];
+/** Roles that keep the pulse; every phrase keeps at least one of them when the style has any. */
+export const rhythmRoles: readonly Role[] = ["kick", "snare", "hat", "bass"];
 const drumRoleSet = new Set<Role>(["kick", "snare", "hat"]);
 
 /** Decide which roles play during a phrase from style presence, section and emotion. */
@@ -193,6 +195,13 @@ function activeRoles(state: BarState, emphasis: CompositionRequest["roles"]): Se
   const active = new Set(roles.filter((role) => score(role) > 0 && score(role) >= threshold));
   const best = (candidates: readonly Role[]) => candidates.reduce((top, role) => score(role) > score(top) ? role : top);
   if (!melodicRoles.some((role) => active.has(role)) && score(best(melodicRoles)) > 0) active.add(best(melodicRoles));
+  // No phrase falls silent: keep a pulse and a second instrument among roles the style has and the user allows.
+  const available = roles.filter((role) => state.style.roles[role] > 0 && (emphasis?.[role] ?? 1) > 0);
+  const strongest = (candidates: readonly Role[]) => candidates.reduce((top, role) =>
+    score(role) > score(top) || (score(role) === score(top) && state.style.roles[role] > state.style.roles[top]) ? role : top);
+  const pulse = available.filter((role) => rhythmRoles.includes(role));
+  if (pulse.length > 0 && !pulse.some((role) => active.has(role))) active.add(strongest(pulse));
+  while (active.size < Math.min(2, available.length)) active.add(strongest(available.filter((role) => !active.has(role))));
   if (active.size === 0) {
     // Nothing scores in this section (e.g. only muted or absent roles): keep any role the user allowed.
     const allowed = roles.filter((role) => (emphasis?.[role] ?? 1) > 0);

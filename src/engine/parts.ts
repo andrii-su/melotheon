@@ -52,7 +52,11 @@ const drumPitch: Record<DrumRole, number> = { kick: 36, snare: 50, hat: 80 };
 /** Drum hits from the blended pattern; builds end with a snare roll. */
 export function drumPart(rng: Rng, context: BarContext, role: DrumRole): NoteEvent[] {
   const density = clamp01(0.3 * context.style.density + 0.7 * context.params.drumIntensity);
-  const hits = realizePattern(rng, context.style.drums[role], density);
+  const pattern = context.style.drums[role];
+  const realized = realizePattern(rng, pattern, density);
+  // A sparse bar still keeps its most important hit, so an active drum never falls silent.
+  const strongest = pattern.indexOf(Math.max(...pattern));
+  const hits = realized.length > 0 || pattern[strongest] <= 0 ? realized : [{ step: strongest, velocity: 0.5 }];
   const events = hits.map((hit) => ({ step: hit.step, length: 1, pitches: [drumPitch[role]], velocity: hit.velocity }));
   if (role === "snare" && context.isBuild && context.isSectionEnd) {
     const roll = Array.from({ length: 8 }, (_, index) => ({

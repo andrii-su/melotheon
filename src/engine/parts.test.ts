@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chordsPart, powerChord, type BarContext } from "./parts";
+import { chordsPart, drumPart, powerChord, type BarContext } from "./parts";
 import { emotionPresets, emotionToParameters } from "./emotion";
 import { createRng } from "./random";
 import { blendStyles } from "./styles";
@@ -33,5 +33,18 @@ describe("power chords", () => {
   it("lets sparse riff styles ring each chord out", () => {
     const { events } = chordsPart(createRng("riff"), context("doom"), []);
     expect(events.map((event) => [event.step, event.length])).toEqual([[0, 8], [8, 8]]);
+  });
+});
+
+describe("drumPart", () => {
+  it("plays at least one hit when the style has a pattern", () => {
+    const context: BarContext = {
+      key: { tonic: 0, mode: "ionian" },
+      slots: [{ chord: { root: 0, size: 3 }, step: 0, length: 16 }],
+      params: { ...emotionToParameters(emotionPresets.calm), drumIntensity: 0 },
+      style: { ...blendStyles({ ambient: 1 }), density: 0 },
+      isSectionEnd: false, isBuild: false,
+    };
+    expect(drumPart(createRng("quiet"), context, "hat").length).toBeGreaterThanOrEqual(1);
   });
 });
