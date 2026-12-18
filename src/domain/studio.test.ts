@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compose } from "../engine/arrange";
 import { emotionPresets, sampleCurve } from "../engine/emotion";
 import { parsePrompt } from "../engine/prompt";
-import { applyIntent, defaultStudioSettings, emotionCurve, styleTimeline, toCompositionRequest } from "./studio";
+import { applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest } from "./studio";
 
 describe("studio settings", () => {
   it("compose into a valid plan by default", () => {
@@ -52,5 +52,36 @@ describe("studio settings", () => {
     const settings = applyIntent(defaultStudioSettings, intent);
     expect(settings.promptCurve).toEqual(intent.emotion);
     expect(settings.endMix).toBeNull();
+  });
+});
+
+describe("evolveSettings", () => {
+  it("continues from where the previous journey ended", () => {
+    const next = evolveSettings(defaultStudioSettings, 1, 2);
+    expect(next.startEmotion).toEqual(sampleCurve(emotionCurve(defaultStudioSettings), 1));
+    expect(next.startMix).toEqual(defaultStudioSettings.endMix);
+    expect(next.promptCurve).toBeNull();
+    expect(next.seed).toBe("first-light~1");
+  });
+
+  it("is deterministic and keeps or gently modulates the key", () => {
+    expect(evolveSettings(defaultStudioSettings, 3, 2)).toEqual(evolveSettings(defaultStudioSettings, 3, 2));
+    for (let cycle = 1; cycle < 30; cycle++) {
+      const next = evolveSettings(defaultStudioSettings, cycle, 2);
+      expect([2, 7, 9]).toContain(next.tonic);
+    }
+  });
+
+  it("drifts to valid, composable settings over many cycles", () => {
+    let settings = defaultStudioSettings;
+    const seen = new Set<string>();
+    for (let cycle = 1; cycle <= 12; cycle++) {
+      settings = evolveSettings(settings, cycle, settings.tonic ?? 0);
+      const plan = compose(toCompositionRequest({ ...settings, bars: 16 })!);
+      expect(plan.bars).toBe(16);
+      expect(Object.keys(settings.endMix ?? {}).length).toBeLessThanOrEqual(3);
+      seen.add(plan.timeline[0].style);
+    }
+    expect(seen.size).toBeGreaterThan(1);
   });
 });

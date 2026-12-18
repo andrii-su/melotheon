@@ -25,7 +25,9 @@ evolves over time (theory, styles, emotions, prompts, sections, UI).
 - PR 4 (#21): prompt parser, interpreter contract, LLM adapter, PromptPlanGenerator.
 - Review fixes on #20 (fuzzed 900 requests): muted roles, style labels, mix normalisation, chord stabilising.
 - Perf fix on #20: per-bar `cat()` instead of long `<…>` (scheduler lag 1.1 s → ~1 ms).
-- PR 5: studio UI (prompt, style mixer, emotion pad, arrangement, timeline, playhead); v1 composer UI removed.
+- PR 7 (#23): model provider contracts and symbolic-to-plan quantiser.
+- PR 8: endless evolution mode.
+- PR 5 (#22): studio UI (prompt, style mixer, emotion pad, arrangement, timeline, playhead); v1 composer UI removed.
 
 ## Next
 

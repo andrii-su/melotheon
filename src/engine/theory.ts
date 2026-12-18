@@ -42,6 +42,16 @@ export function keyName(key: Key): string {
   return `${pitchNames[mod(key.tonic, 12)]} ${key.mode}`;
 }
 
+/**
+ * Read the tonic pitch class from a name produced by {@link keyName}.
+ *
+ * @returns 0–11, or null when the name does not start with a known pitch.
+ */
+export function tonicOfKeyName(name: string): number | null {
+  const index = pitchNames.indexOf(name.split(" ")[0] as typeof pitchNames[number]);
+  return index >= 0 ? index : null;
+}
+
 /** Positive modulo, so negative degrees wrap correctly. */
 export function mod(value: number, divisor: number): number {
   return ((value % divisor) + divisor) % divisor;
