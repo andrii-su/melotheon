@@ -9,6 +9,7 @@ import {
 } from "../engine/emotion";
 import type { MusicIntent } from "../engine/prompt";
 import { flowAt, flowEmotion, flowMix, flowShape, flowTonic } from "../engine/flow";
+import type { MixerOverrides, Strip } from "../engine/effects";
 import { createRng } from "../engine/random";
 import { normalizeMix, type Role, type StyleMix, type StyleTimeline } from "../engine/styles";
 
@@ -34,6 +35,8 @@ export interface StudioSettings {
   readonly title: string | null;
   /** Sampled instruments where styles define them, or synth only. */
   readonly instruments: "sampled" | "synth";
+  /** The user's per-instrument mixer changes; playback-only, never part of the composition. */
+  readonly mixer: MixerOverrides;
 }
 
 /** Initial studio settings. */
@@ -53,7 +56,19 @@ export const defaultStudioSettings: StudioSettings = {
   roles: {},
   title: null,
   instruments: "sampled",
+  mixer: {},
 };
+
+/** The settings with `patch` merged into `role`'s mixer overrides. */
+export function withStrip(settings: StudioSettings, role: Role, patch: Partial<Strip>): StudioSettings {
+  return { ...settings, mixer: { ...settings.mixer, [role]: { ...settings.mixer[role], ...patch } } };
+}
+
+/** The settings with `role`'s mixer overrides removed, so it follows the style again. */
+export function withoutStrip(settings: StudioSettings, role: Role): StudioSettings {
+  const { [role]: _removed, ...mixer } = settings.mixer;
+  return { ...settings, mixer };
+}
 
 /** True when a mix has at least one positive weight. */
 export function hasStyles(mix: StyleMix | null): mix is StyleMix {
