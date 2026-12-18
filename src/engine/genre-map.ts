@@ -35,7 +35,9 @@ export const familyLabels: Readonly<Record<FamilyId, string>> = {
 export const styleFamilies: Readonly<Record<StyleId, FamilyId>> = {
   ambient: "chill", lofi: "chill", cinematic: "chill", jazz: "chill",
   house: "electronic", techno: "electronic", synthwave: "electronic", dnb: "electronic",
-  metal: "heavy", thrash: "heavy", doom: "heavy",
+  metal: "heavy", thrash: "heavy", doom: "heavy", deathcore: "heavy",
+  hiphop: "hiphop", trap: "hiphop", drill: "hiphop", phonk: "hiphop",
+  pop: "groove", funk: "groove", reggaeton: "groove",
 };
 
 /** Largest number of keyframes a path keeps (the style timeline's limit). */
@@ -211,23 +213,43 @@ export function pathKeyframes(points: readonly MapPoint[]): MapKeyframe[] {
   });
 }
 
+/** Total absolute difference between two mixes (0 = equal, 2 = disjoint). */
+function mixGap(a: StyleMix, b: StyleMix): number {
+  const ids = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<StyleId>;
+  return [...ids].reduce((sum, id) => sum + Math.abs((a[id] ?? 0) - (b[id] ?? 0)), 0);
+}
+
+/** Smallest gap between two samples worth splitting (in piece position). */
+const MIN_SAMPLE_GAP = 1e-3;
+
 /**
- * The style timeline a keyframed path describes. Between two keyframes the
+ * The style timeline a keyframed path describes. Between two samples the
  * timeline only crossfades their mixes, so the stars a segment passes would go
- * unheard; the path is therefore sampled at extra points (splitting the longest
- * gap each time, up to 16 in all), keeping every keyframe, so what plays
- * follows the dot.
+ * unheard. The path is therefore sampled at extra points, up to 16 in all,
+ * keeping every keyframe: each extra sample goes in the middle of the gap
+ * whose crossfade misses the map's mix there the most. So what plays follows
+ * the dot, and a path through one star's area gets no needless samples.
  */
 export function pathTimeline(keyframes: readonly MapKeyframe[], layout?: Readonly<Record<StyleId, MapPoint>>): StyleTimeline {
-  const positions = keyframes.map((keyframe) => keyframe.at);
-  while (positions.length > 1 && positions.length < MAX_KEYFRAMES) {
-    let widest = 1;
-    for (let index = 2; index < positions.length; index++) {
-      if (positions[index] - positions[index - 1] > positions[widest] - positions[widest - 1]) widest = index;
+  const mixAtPosition = (at: number) => mixAtPoint(pointAt(keyframes, at), layout);
+  const samples = keyframes.map((keyframe) => ({ at: keyframe.at, mix: mixAtPosition(keyframe.at) }));
+  while (samples.length > 1 && samples.length < MAX_KEYFRAMES) {
+    let worst = { index: 0, gap: 0, middle: 0, mix: {} as StyleMix };
+    for (let index = 1; index < samples.length; index++) {
+      const [before, after] = [samples[index - 1], samples[index]];
+      if (after.at - before.at < MIN_SAMPLE_GAP) continue;
+      const middle = Math.round(((before.at + after.at) / 2) * 1e6) / 1e6;
+      const mix = mixAtPosition(middle);
+      // The crossfade is halfway at a gap's middle (smoothstep(0.5) = 0.5).
+      const halfway = Object.fromEntries([...new Set([...Object.keys(before.mix), ...Object.keys(after.mix)])]
+        .map((id) => [id, ((before.mix[id as StyleId] ?? 0) + (after.mix[id as StyleId] ?? 0)) / 2])) as StyleMix;
+      const gap = mixGap(mix, halfway);
+      if (gap > worst.gap) worst = { index, gap, middle, mix };
     }
-    positions.splice(widest, 0, Math.round(((positions[widest - 1] + positions[widest]) / 2) * 1e6) / 1e6);
+    if (worst.gap < 0.01) break;
+    samples.splice(worst.index, 0, { at: worst.middle, mix: worst.mix });
   }
-  return positions.map((at) => ({ at, mix: mixAtPoint(pointAt(keyframes, at), layout) }));
+  return samples;
 }
 
 /** The point on a keyframed path at a position (0–1) in the piece, interpolated linearly. */

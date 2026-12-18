@@ -45,7 +45,10 @@ describe("map point to mix", () => {
     const mix = mixAtPoint(quarter);
     expect(sum(mix)).toBeCloseTo(1, 5);
     const entries = Object.entries(mix).sort((x, y) => (y[1] ?? 0) - (x[1] ?? 0));
-    expect(entries[0][0]).toBe("lofi");
+    // The heaviest share goes to the star nearest the point (on a crowded map not necessarily Lo-fi).
+    const nearest = (Object.keys(layout) as (keyof typeof layout)[])
+      .sort((x, y) => Math.hypot(layout[x].x - quarter.x, layout[x].y - quarter.y) - Math.hypot(layout[y].x - quarter.x, layout[y].y - quarter.y))[0];
+    expect(entries[0][0]).toBe(nearest);
     expect(entries.length).toBeLessThanOrEqual(3);
     for (const [, weight] of entries) expect(weight).toBeGreaterThanOrEqual(0.1);
   });

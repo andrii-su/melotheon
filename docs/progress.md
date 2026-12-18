@@ -11,15 +11,13 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | 1. Breaks | merged (#35): 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × all styles |
 | 2. Seeking | merged (#36): ±8 bars, timeline click/keys, restart from bar N |
 | 3. Effects | merged (#37) (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
-| 4. Genres | #38 |
-| Genre map | `feat/genre-map` (spec `docs/superpowers/specs/2026-12-18-genre-map-design.md`): owner decision, replaces the style sliders (and the earlier genre-chips idea). Independent of #38/#39 |
+| 4. Genres | merged (#38) |
+| Genre map | merged (#40; spec `docs/superpowers/specs/2026-12-18-genre-map-design.md`): owner decision, replaces the style sliders (and the earlier genre-chips idea); families for #38's genres added afterwards |
+| Audio-to-audio spike | #41 (draft, do not merge): `spikes/a2a/README.md` |
 
-Genre map follow-ups:
-- When #38 merges, add its genres to `styleFamilies` in `engine/genre-map.ts`
-  (hip hop, trap, drill, phonk → hiphop; deathcore → heavy; pop, funk,
-  reggaeton → groove) and retake `docs/screenshots/genre-map-*.png`.
-- Playback in the browser needs #39 (superdough 1.4 closed our AudioContext);
-  the map was checked with that fix applied locally.
+Lesson (2026-12-18): #38 and #40 were each green but broke `main` together
+(the genre map's family table had to name every style). When two open PRs
+touch the same registry, note the combined change in both descriptions.
 
 Open questions (recommendation first; work continues meanwhile):
 - **AI model on phones and size.** skytnt/midi-model ONNX is fp32 (~936 MB).
@@ -112,9 +110,8 @@ merge resolution.
 - Owner (2026-12-18): the style sliders should become a more convenient
   interface. With 19 genres the list is long, especially on a phone
   (`docs/screenshots/genres-mobile.png`). Owner decision: a genre map
-  replaces the sliders (not chips): #40. When both are merged, give these
-  genres a family in `styleFamilies` (hip hop, trap, drill, phonk → hiphop;
-  deathcore → heavy; pop, funk, reggaeton → groove).
+  replaces the sliders (not chips): #40, with these genres' families added
+  once both had merged.
 - Open: genre character is tuned by measurement and theory, not by ear.
   Recommended: a listening pass on trap, drill and phonk 808 levels.
 
