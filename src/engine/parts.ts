@@ -29,6 +29,8 @@ export interface BarContext {
   readonly isSectionEnd: boolean;
   /** True when the bar's section is a build. */
   readonly isBuild: boolean;
+  /** True when the bar's section is a break; its last bar fills into the next section. */
+  readonly isBreak: boolean;
   /** Kind of the bar's section, for section drum patterns. */
   readonly section: SectionKind;
 }
@@ -63,7 +65,11 @@ function rollHats(rng: Rng, context: BarContext, events: readonly NoteEvent[]): 
 /** Drum hits from the section's blended pattern; hats may roll; builds end with a snare roll. */
 export function drumPart(rng: Rng, context: BarContext, role: DrumRole): NoteEvent[] {
   const density = clamp01(0.3 * context.style.density + 0.7 * context.params.drumIntensity);
-  const hits = realizePattern(rng, context.style.sectionDrums[context.section][role], density);
+  const pattern = context.style.sectionDrums[context.section][role];
+  const realized = realizePattern(rng, pattern, density);
+  // A sparse bar still keeps its most important hit, so an active drum never falls silent.
+  const strongest = pattern.indexOf(Math.max(...pattern));
+  const hits = realized.length > 0 || pattern[strongest] <= 0 ? realized : [{ step: strongest, velocity: 0.5 }];
   const played = hits.map((hit): NoteEvent => ({ step: hit.step, length: 1, pitches: [drumPitch[role]], velocity: hit.velocity }));
   const events = role === "hat" ? rollHats(rng, context, played) : played;
   if (role === "snare" && context.isBuild && context.isSectionEnd) {
@@ -71,6 +77,12 @@ export function drumPart(rng: Rng, context: BarContext, role: DrumRole): NoteEve
       step: 8 + index, length: 1, pitches: [drumPitch.snare], velocity: 0.45 + 0.07 * index,
     }));
     return normalizeEvents([...events.filter((event) => event.step < 8), ...roll]);
+  }
+  if (role === "snare" && context.isBreak && context.isSectionEnd) {
+    const fill = Array.from({ length: 4 }, (_, index) => ({
+      step: 12 + index, length: 1, pitches: [drumPitch.snare], velocity: 0.4 + 0.12 * index,
+    }));
+    return normalizeEvents([...events.filter((event) => event.step < 12), ...fill]);
   }
   return normalizeEvents(events);
 }

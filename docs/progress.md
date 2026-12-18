@@ -1,5 +1,25 @@
 # Progress — generative engine (night of 2026-12-17 → 18)
 
+## Next level (from 2026-12-18 evening)
+
+Design: `docs/superpowers/specs/2026-12-18-next-level-design.md`. Plan for
+parts 1–2: `docs/superpowers/plans/2026-12-18-breaks-and-seeking.md`. Order:
+breaks → seeking → effects → genres → UI → models, one PR each from `main`.
+
+| Part | Status |
+|------|--------|
+| 1. Breaks | merged (#35): 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × all styles |
+| 2. Seeking | #36 |
+| 3. Effects | #37 (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
+| 4. Genres | #38 |
+
+Open questions (recommendation first; work continues meanwhile):
+- **AI model on phones and size.** skytnt/midi-model ONNX is fp32 (~936 MB).
+  Recommended: desktop-first (WebGPU), allowed on phones with a size
+  warning, downloaded straight from huggingface.co; quantised re-export via
+  CI only if needed.
+
+
 Goal: turn the static four-beat loop into a seeded generative engine that
 evolves over time (theory, styles, emotions, prompts, sections, UI), and
 research Hugging Face models.
@@ -76,9 +96,8 @@ merge resolution.
   overdrive .8, pad atmosphere .5; phonk arp tape .4, lead overdrive .3; trap
   and drill pad and lead atmosphere .4; hip hop chords tape .4; pop lead wide
   .5, pad atmosphere .3; funk chords wide .3; reggaeton lead wide .4.
-- Open: the breaks property test from #35 loops over every style; with 19
-  styles it takes about 45 s. Recommended: keep it (CI has time), or sample
-  styles per seed if it becomes slow.
+- Checked: the breaks property test from #35 passes for all 19 styles
+  (about 12 s).
 - Owner (2026-12-18): the style sliders should become a more convenient
   interface. With 19 genres the list is long, especially on a phone
   (`docs/screenshots/genres-mobile.png`). Plan for Part 5: genre chips

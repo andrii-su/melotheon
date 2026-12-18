@@ -43,10 +43,15 @@
 - [x] Studio UI: prompt, style mixer, emotion pad, arrangement, timeline.
 - [x] Sampled instruments per style (GM soundfonts, drum machines, VCSL, piano) with synth fallback.
 - [x] Metal styles (Heavy Metal, Thrash, Doom) with power-chord riffs and per-style role levels.
-- [x] Eight more genres (hip hop, trap, drill, pop, deathcore, phonk, funk, reggaeton) with hi-hat rolls, 808 glides, section drum patterns and low tuning.
 - [x] Harmony that develops over the piece (phrase forms, varied recurrences, modulations by length).
 - [ ] Listen-test and tune the styles (levels, timbres, drum sounds) by ear.
 - [x] Endless mode: compose the next arrangement as the current one ends.
 - [x] Gapless hand-over between cycles: the next plan is queued on the running scheduler at the loop boundary.
 - [x] Endless flow: chapters with an energy arc, a genre journey through related styles, key changes per chapter.
+- [x] Breaks of two or four bars that keep a groove, with a fill and riser before the exit.
+- [ ] Seeking: restart from bar N, ±8 bars, click on the timeline.
+- [ ] Per-instrument effects with presets, live control and a master limiter.
+- [x] Genres: hip hop, trap, drill, pop, deathcore, phonk, funk, reggaeton.
+- [ ] Mixer UI (channel strips, transport, timeline), desktop and phone.
+- [ ] Opt-in AI models (skytnt/midi-model first).
 - [ ] Optional AI providers (see docs/huggingface-models.md).
