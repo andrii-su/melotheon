@@ -4,6 +4,7 @@ import { PromptPanel } from "./components/PromptPanel";
 import { StudioPlayer } from "./components/StudioPlayer";
 import { StyleMixer } from "./components/StyleMixer";
 import { Timeline } from "./components/Timeline";
+import { player } from "./services/audio/player";
 import { usePlayerStore } from "./state/player-store";
 import { useComposedPlan } from "./state/use-composed-plan";
 import { useEndlessEvolution } from "./state/use-endless-evolution";
@@ -40,7 +41,8 @@ export function App() {
           <StyleMixer />
           <EmotionSpectrum />
           <ArrangementControls />
-          {plan && <Timeline plan={plan} currentBar={timelineBar} />}
+          {plan && <Timeline plan={plan} currentBar={timelineBar}
+            onSeek={activePlan === plan && status === "playing" ? (bar) => void player.seek(bar) : undefined} />}
         </div>
         <aside className="studio-side">
           <StudioPlayer plan={plan} error={error} currentBar={currentBar} />

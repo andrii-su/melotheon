@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from "react";
+import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { MusicPlanV2 } from "../domain/music-plan";
 import { roles } from "../engine/styles";
 
@@ -9,6 +9,8 @@ interface TimelineProps {
   plan: MusicPlanV2;
   /** Bar under the (approximate) playhead, or null when stopped. */
   currentBar: number | null;
+  /** Seek playback to a bar; given only while this plan is the one playing. */
+  onSeek?: (bar: number) => void;
 }
 
 function line(values: readonly number[]): string {
@@ -16,24 +18,39 @@ function line(values: readonly number[]): string {
 }
 
 /** Sections, energy and tension arcs, instrument activity and per-bar details of a plan. */
-export function Timeline({ plan, currentBar }: TimelineProps) {
+export function Timeline({ plan, currentBar, onSeek }: TimelineProps) {
   const [hovered, setHovered] = useState<number | null>(null);
   const focus = hovered ?? currentBar ?? 0;
   const bar = plan.timeline[focus];
   const lanes = roles.filter((role) => plan.tracks.some((track) => track.role === role));
   const height = CURVE + 8 + lanes.length * LANE;
 
-  const onMove = (event: MouseEvent<HTMLDivElement>) => {
+  const barAt = (event: MouseEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    setHovered(Math.min(plan.bars - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * plan.bars))));
+    return Math.min(plan.bars - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * plan.bars)));
+  };
+  // Keyboard seeking: arrows move the highlighted bar, Enter jumps there.
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!onSeek) return;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      setHovered(Math.min(plan.bars - 1, Math.max(0, focus + step)));
+    } else if (event.key === "Enter") {
+      onSeek(focus);
+    }
   };
 
   return (
     <section className="panel timeline" aria-labelledby="timeline-title">
       <p className="eyebrow">05 / How it develops</p>
       <h2 id="timeline-title">Timeline</h2>
-      <p className="control-hint">{plan.bars} bars · {plan.bpm} BPM · {plan.key} · {plan.sections.length} sections. Hover a bar for details.</p>
-      <div className="timeline-canvas" onMouseMove={onMove} onMouseLeave={() => setHovered(null)}>
+      <p className="control-hint">
+        {plan.bars} bars · {plan.bpm} BPM · {plan.key} · {plan.sections.length} sections. Hover a bar for details{onSeek ? "; click to jump there" : ""}.
+      </p>
+      <div className={`timeline-canvas${onSeek ? " seekable" : ""}`} onMouseMove={(event) => setHovered(barAt(event))}
+        onMouseLeave={() => setHovered(null)} onClick={onSeek ? (event) => onSeek(barAt(event)) : undefined}
+        onKeyDown={onKey} tabIndex={onSeek ? 0 : undefined} aria-label={onSeek ? "Timeline: click or press Enter to jump to a bar" : undefined}>
         <div className="section-row">
           {plan.sections.map((section) => (
             <span key={section.startBar} className={`section-block section-${section.kind}`} style={{ flexGrow: section.bars }}>

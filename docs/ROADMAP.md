@@ -49,7 +49,7 @@
 - [x] Gapless hand-over between cycles: the next plan is queued on the running scheduler at the loop boundary.
 - [x] Endless flow: chapters with an energy arc, a genre journey through related styles, key changes per chapter.
 - [x] Breaks of two or four bars that keep a groove, with a fill and riser before the exit.
-- [ ] Seeking: restart from bar N, ±8 bars, click on the timeline.
+- [x] Seeking: restart from bar N, ±8 bars, click on the timeline.
 - [ ] Per-instrument effects with presets, live control and a master limiter.
 - [x] Genres: hip hop, trap, drill, pop, deathcore, phonk, funk, reggaeton.
 - [ ] Mixer UI (channel strips, transport, timeline), desktop and phone.

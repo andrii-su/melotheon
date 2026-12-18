@@ -13,8 +13,11 @@ interface PlayerState {
   startedAt: number | null;
   /** A queued plan has started playing (seamless continuation) at `startedAt`, a performance.now() time. */
   beginPlan: (plan: MusicPlan, startedAt: number) => void;
-  /** Set the status; entering "playing" records `startedAt`, leaving it clears it. */
-  setStatus: (status: PlayerStatus) => void;
+  /**
+   * Set the status; entering "playing" records `startedAt` (now, or the given
+   * time — earlier than now after a seek), leaving it clears it.
+   */
+  setStatus: (status: PlayerStatus, startedAt?: number) => void;
   reset: () => void;
 }
 
@@ -26,9 +29,9 @@ export const usePlayerStore = create<PlayerState>()((set) => ({
   setPlan: (plan) => set({ plan, status: "ready", error: null, startedAt: null }),
   startedAt: null,
   beginPlan: (plan, startedAt) => set({ plan, status: "playing", error: null, startedAt }),
-  setStatus: (status) => set((state) => ({
+  setStatus: (status, startedAt) => set((state) => ({
     status, error: null,
-    startedAt: status === "playing" ? (state.status === "playing" ? state.startedAt : performance.now()) : null,
+    startedAt: status !== "playing" ? null : startedAt ?? (state.status === "playing" ? state.startedAt : performance.now()),
   })),
   setError: (message) => set({ status: "error", error: message, startedAt: null }),
   reset: () => set({ plan: null, status: "idle", error: null, startedAt: null }),

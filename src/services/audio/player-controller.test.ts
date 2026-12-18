@@ -39,6 +39,30 @@ it("surfaces audio failure in the player store", async () => {
   expect(usePlayerStore.getState().error).toBe("Audio unavailable");
 });
 
+describe("seeking", () => {
+  const v2 = { version: 2, bpm: 120, bars: 64 } as unknown as MusicPlan;
+
+  it("records a start time that puts the playhead on the seeked bar", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(100_000);
+    const calls: [MusicPlan, number | undefined][] = [];
+    const controller = new PlayerController(engine(async (played, fromBar) => { calls.push([played, fromBar]); }));
+    await controller.play(v2, 8);
+    expect(calls).toEqual([[v2, 8]]);
+    expect(usePlayerStore.getState().startedAt).toBe(100_000 - 8 * 2000);
+    vi.restoreAllMocks();
+  });
+
+  it("seek replays the playing plan", async () => {
+    const calls: [MusicPlan, number | undefined][] = [];
+    const controller = new PlayerController(engine(async (played, fromBar) => { calls.push([played, fromBar]); }));
+    await controller.seek(3);
+    expect(calls).toEqual([]);
+    await controller.play(v2);
+    await controller.seek(12);
+    expect(calls).toEqual([[v2, 0], [v2, 12]]);
+  });
+});
+
 describe("seamless continuation", () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
