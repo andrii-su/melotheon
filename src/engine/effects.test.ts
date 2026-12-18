@@ -32,6 +32,11 @@ describe("strips", () => {
     expect(effectiveStrips({ metal: 1 }, {}).kick).toEqual(defaultStrip);
   });
 
+  it("plays dry when no style is selected", () => {
+    expect(effectiveStrips({}, {}).pad).toEqual(defaultStrip);
+    expect(effectiveStrips({ ambient: 0 }, { lead: { volume: 0.5 } }).lead.volume).toBe(0.5);
+  });
+
   it("keeps overrides when the style changes", () => {
     const overrides = { pad: { preset: "tape" as const } };
     expect(effectiveStrips({ ambient: 1 }, overrides).pad.preset).toBe("tape");

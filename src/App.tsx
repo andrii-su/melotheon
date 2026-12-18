@@ -7,6 +7,7 @@ import { Timeline } from "./components/Timeline";
 import { usePlayerStore } from "./state/player-store";
 import { useComposedPlan } from "./state/use-composed-plan";
 import { useEndlessEvolution } from "./state/use-endless-evolution";
+import { useLiveMix } from "./state/use-live-mix";
 import { usePlayhead } from "./state/use-playhead";
 import { useStudioStore } from "./state/studio-store";
 
@@ -17,6 +18,7 @@ export function App() {
   const { plan: activePlan, status, startedAt } = usePlayerStore();
   const currentBar = usePlayhead(activePlan, status, startedAt);
   useEndlessEvolution(plan, activePlan, status, startedAt);
+  useLiveMix(settings.startMix, settings.mixer);
   // The playhead belongs to the playing plan; show it only when that is the one on screen.
   const timelineBar = activePlan === plan ? currentBar : null;
   return (

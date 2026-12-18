@@ -115,6 +115,8 @@ export type MixerOverrides = z.infer<typeof MixerOverridesSchema>;
 
 /** The dominant style's default effect per role. */
 export function styleEffectDefaults(mix: StyleMix): Partial<Record<Role, { preset: EffectPresetId; amount: number }>> {
+  // With no style selected there is nothing to compose; strips stay dry rather than throwing.
+  if (!Object.values(mix).some((weight) => (weight ?? 0) > 0)) return {};
   return styleProfiles[dominantStyle(mix)].effects ?? {};
 }
 

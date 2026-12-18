@@ -65,7 +65,7 @@ describe("MusicPlan v2 compilation", () => {
       bars: 2,
       swing: 0.3,
       tracks: [{
-        instrument: "triangle", gain: 0.3,
+        role: "bass", instrument: "triangle", gain: 0.3,
         envelope: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.1 },
         bars: [
           { notes: "[36@4 ~@12]", velocity: "[0.5@4 0@12]", cutoff: 900 },

@@ -1,7 +1,10 @@
-import { initStrudel, initAudio, setAudioContext, note, s, stack, cat, hush, type Pattern } from "@strudel/web";
+import {
+  initStrudel, initAudio, setAudioContext, note, s, stack, cat, hush, signal, getSuperdoughAudioController, type Pattern,
+} from "@strudel/web";
 import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan, StrudelSession } from "./strudel-audio-engine";
 import type { CompiledTrackV2 } from "./strudel-patterns";
+import { liveControlNames, liveControls, liveStrip, orbitOf } from "./live-mix";
 import { loadSounds } from "./strudel-sounds";
 
 let sharedSession: Promise<StrudelSession> | undefined;
@@ -17,16 +20,29 @@ const SIMPLIFY_DELAY_MS = 1000;
 const TEMPO_WATCH_LEAD_MS = 600;
 const TEMPO_POLL_MS = 15;
 
+/** The bar's low-pass cutoff, scaled live by the role's effect preset. */
+function liveCutoff(track: CompiledTrackV2, cutoff: number): Pattern {
+  return signal(() => cutoff * liveStrip(track.role).lpfScale);
+}
+
+/** Route a track to its role's orbit and read the role's mixer values live (see `live-mix`). */
+function withLiveMix(pattern: Pattern, track: CompiledTrackV2, cps: number): Pattern {
+  return liveControlNames.reduce(
+    (result, name) => result[name](signal(() => liveControls(track.role, cps)[name])),
+    pattern.orbit(orbitOf(track.role)),
+  );
+}
+
 /** One v2 track as a pattern: its sampled sound when ready, otherwise its synth voice. */
 function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Pattern {
   const sound = track.sound !== undefined && ready.has(track.sound.name) ? track.sound : undefined;
   const { attack, decay, sustain, release } = track.envelope;
   if (sound?.kind === "drum") {
     // One-shots without a note play at their recorded pitch; the synth envelope would cut their tails.
-    const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(bar.cutoff));
+    const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(liveCutoff(track, bar.cutoff)));
     return cat(...bars).n(sound.variant).gain(track.gain * sound.gain);
   }
-  const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(bar.cutoff));
+  const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(liveCutoff(track, bar.cutoff)));
   if (sound) {
     // Recorded instruments carry their own decay; keep only the attack and release shaping.
     return cat(...bars).s(sound.name).n(sound.variant).gain(track.gain * sound.gain).attack(attack).release(release);
@@ -38,7 +54,7 @@ function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Patt
 function buildPattern(plan: CompiledPlan, ready: ReadonlySet<SoundId>): Pattern {
   const patterns = plan.tracks.map((track) => {
     if (!("bars" in track)) return note(track.notes).s(track.instrument).gain(track.gain);
-    const pattern = trackPattern(track, ready);
+    const pattern = withLiveMix(trackPattern(track, ready), track, plan.cps);
     // Swing delays the second sixteenth of each eighth-note slice.
     return plan.swing ? pattern.swingBy(plan.swing / 3, 8) : pattern;
   });
@@ -64,6 +80,17 @@ function secondsUntil(latest: Segment, now: number, boundary: number): number {
   return (latest.startCycle - now) / latest.before.cps + (boundary - latest.startCycle) / latest.cps;
 }
 
+/**
+ * Put a limiter between superdough's output and the speakers, so loud presets
+ * (Overdrive, many layers at high volume) compress instead of clipping.
+ */
+function insertLimiter(context: AudioContext): void {
+  const output = getSuperdoughAudioController().output.destinationGain;
+  const limiter = new DynamicsCompressorNode(context, { threshold: -3, knee: 0, ratio: 20, attack: 0.003, release: 0.25 });
+  output.disconnect();
+  output.connect(limiter).connect(context.destination);
+}
+
 export function createStrudelSession(): Promise<StrudelSession> {
   if (sharedSession) return sharedSession;
   const context = new AudioContext();
@@ -73,6 +100,7 @@ export function createStrudelSession(): Promise<StrudelSession> {
   sharedSession = (async () => {
     const [repl] = await Promise.all([initStrudel({ audioContext: context }), resumed]);
     await initAudio();
+    insertLimiter(context);
     let latest: Segment | undefined;
     /** Rejects the sound loads still awaited by superseded starts and continuations. */
     const cancels = new Set<() => void>();
