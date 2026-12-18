@@ -40,6 +40,17 @@ export function developPhrase(
   });
 }
 
+/** Highest and lowest MIDI pitches a melody may use (C2–C8). */
+const MELODY_LOW = 36;
+const MELODY_HIGH = 108;
+
+function foldIntoRange(pitch: number): number {
+  let folded = pitch;
+  while (folded > MELODY_HIGH) folded -= 12;
+  while (folded < MELODY_LOW) folded += 12;
+  return folded;
+}
+
 /** Options for {@link realizeMelody}. */
 export interface RealizeOptions {
   readonly key: Key;
@@ -58,7 +69,7 @@ export interface RealizeOptions {
  *
  * Notes on strong metrical positions (beats) move to the nearest chord tone, so
  * the melody outlines the harmony; weaker notes stay on allowed scale degrees.
- * Strong beats are slightly accented.
+ * Strong beats are slightly accented. Pitches are folded by octaves into C2–C8.
  */
 export function realizeMelody(motif: Motif, options: RealizeOptions): NoteEvent[] {
   const chordTones = [...new Set(chordDegrees({ root: options.chord.root, size: 3 }).map((degree) => mod(degree, 7)))];
@@ -68,7 +79,7 @@ export function realizeMelody(motif: Motif, options: RealizeOptions): NoteEvent[
     return {
       step: note.step,
       length: note.length,
-      pitches: [degreeToMidi(options.key, degree, options.octave)],
+      pitches: [foldIntoRange(degreeToMidi(options.key, degree, options.octave))],
       velocity: Math.min(1, options.velocity * (strong ? 1.1 : 0.9)),
     };
   });
