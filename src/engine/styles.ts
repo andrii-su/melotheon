@@ -8,6 +8,7 @@
  * mixes over time ({@link mixAt}) therefore moves smoothly between genres.
  */
 import { z } from "zod";
+import type { EffectPresetId } from "./effects";
 import type { SoundId } from "./instruments";
 import { parsePattern } from "./rhythm";
 import { modesByBrightness, type ModeName } from "./theory";
@@ -79,6 +80,8 @@ export interface StyleProfile {
   readonly levels?: Partial<Record<Role, number>>;
   readonly bassStyle: BassStyle;
   readonly chordStyle: ChordStyle;
+  /** Default effect per role (the dominant style's apply); roles without one play dry. */
+  readonly effects?: Partial<Record<Role, { readonly preset: EffectPresetId; readonly amount: number }>>;
 }
 
 const tone = (waveform: Waveform, attack: number, decay: number, sustain: number, release: number, brightness = 1): Timbre => (
@@ -107,6 +110,7 @@ export type StyleId = typeof styleIds[number];
 export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
   ambient: {
     id: "ambient", label: "Ambient", bpm: { min: 60, typical: 75, max: 95 },
+    effects: { pad: { preset: "atmosphere", amount: 0.7 }, lead: { preset: "atmosphere", amount: 0.7 } },
     modes: { lydian: 2, ionian: 1, dorian: 1, aeolian: 0.5 }, pentatonic: 0.7, swing: 0,
     drums: { kick: null, snare: null, hat: "o.......o......." },
     progressions: [[0, 3], [0, 5, 3, 0], [0, 2, 3, 0]], harmonicRhythm: 0.5, extensions: 0.5,
@@ -118,6 +122,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
   },
   lofi: {
     id: "lofi", label: "Lo-fi", bpm: { min: 70, typical: 82, max: 95 },
+    effects: { chords: { preset: "tape", amount: 0.5 }, lead: { preset: "tape", amount: 0.5 } },
     modes: { dorian: 2, ionian: 1, aeolian: 1, mixolydian: 0.5 }, pentatonic: 0.5, swing: 0.55,
     drums: { kick: "x......ox.o.....", snare: "....x.......x..o", hat: "x.x.x.x.x.x.x.xo" },
     progressions: [[1, 4, 0, 5], [3, 2, 1, 0], [5, 3, 0, 4]], harmonicRhythm: 1, extensions: 0.8,
@@ -154,6 +159,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
   },
   synthwave: {
     id: "synthwave", label: "Synthwave", bpm: { min: 85, typical: 100, max: 118 },
+    effects: { lead: { preset: "wide", amount: 0.6 }, arp: { preset: "wide", amount: 0.6 }, pad: { preset: "atmosphere", amount: 0.4 } },
     modes: { aeolian: 2, dorian: 1, ionian: 0.5 }, pentatonic: 0.3, swing: 0,
     drums: { kick: "x...x...x...x...", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x." },
     progressions: [[5, 3, 0, 4], [0, 4, 5, 3], [5, 4, 3, 4]], harmonicRhythm: 1, extensions: 0.2,
@@ -179,6 +185,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
   },
   cinematic: {
     id: "cinematic", label: "Cinematic", bpm: { min: 70, typical: 90, max: 120 },
+    effects: { pad: { preset: "atmosphere", amount: 0.5 }, lead: { preset: "atmosphere", amount: 0.3 } },
     modes: { aeolian: 1.5, harmonicMinor: 1, lydian: 1, ionian: 0.5 }, pentatonic: 0.2, swing: 0,
     drums: { kick: "x.....o.x.......", snare: "............o...", hat: null },
     progressions: [[5, 3, 0, 4], [0, 4, 5, 3], [0, 5, 2, 6]], harmonicRhythm: 0.5, extensions: 0.3,
@@ -204,6 +211,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
   },
   metal: {
     id: "metal", label: "Heavy Metal", bpm: { min: 100, typical: 128, max: 160 },
+    effects: { chords: { preset: "overdrive", amount: 0.7 }, lead: { preset: "overdrive", amount: 0.7 }, arp: { preset: "overdrive", amount: 0.7 } },
     modes: { aeolian: 2, phrygian: 1.5, harmonicMinor: 1, dorian: 0.4 }, pentatonic: 0.5, swing: 0,
     drums: { kick: "x.x...x.x.x...xo", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x." },
     // i–♭VI–♭VII–i and friends: the aeolian/phrygian riff vocabulary.
@@ -223,6 +231,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
   },
   thrash: {
     id: "thrash", label: "Thrash", bpm: { min: 160, typical: 190, max: 230 },
+    effects: { chords: { preset: "overdrive", amount: 0.7 }, lead: { preset: "overdrive", amount: 0.7 }, arp: { preset: "overdrive", amount: 0.7 } },
     modes: { phrygian: 2, aeolian: 1.5, locrian: 0.5, harmonicMinor: 0.5 }, pentatonic: 0.3, swing: 0,
     // Skank beat: kick on the beat, snare on every off-beat eighth.
     drums: { kick: "x...x...x...x...", snare: "..x...x...x...x.", hat: "x.x.x.x.x.x.x.x." },
@@ -242,6 +251,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
   },
   doom: {
     id: "doom", label: "Doom", bpm: { min: 50, typical: 66, max: 85 },
+    effects: { chords: { preset: "overdrive", amount: 0.8 }, pad: { preset: "atmosphere", amount: 0.6 } },
     modes: { aeolian: 2, phrygian: 1.5, harmonicMinor: 1, locrian: 0.3 }, pentatonic: 0.4, swing: 0,
     drums: { kick: "x.......x.o.....", snare: "........x.......", hat: "x...x...x...x..." },
     progressions: [[0, 5], [0, 1, 0, 5], [0, 6, 5, 4], [0, 0, 3, 1]], harmonicRhythm: 0.5, extensions: 0,

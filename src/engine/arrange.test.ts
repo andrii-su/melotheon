@@ -139,6 +139,12 @@ describe("harmony over the piece", () => {
     expect(plan.timeline[0].key).toBe(plan.key);
   });
 
+  it("puts the style's default effect on its tracks", () => {
+    const plan = compose({ ...request, styles: [{ at: 0, mix: { metal: 1 } }] });
+    expect(plan.tracks.find((track) => track.role === "chords")?.effect).toEqual({ preset: "overdrive", amount: 0.7 });
+    expect(plan.tracks.find((track) => track.role === "kick")?.effect).toBeUndefined();
+  });
+
   describe("breaks", () => {
     const ambient: CompositionRequest = {
       seed: "b1", bars: 64, volume: 0.8, styles: [{ at: 0, mix: { ambient: 1 } }], emotion: [{ at: 0, emotion: emotionPresets.calm }],

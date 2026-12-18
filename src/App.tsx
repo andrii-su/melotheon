@@ -1,4 +1,5 @@
 import { ArrangementControls } from "./components/ArrangementControls";
+import { EffectsControls } from "./components/EffectsControls";
 import { EmotionSpectrum } from "./components/EmotionSpectrum";
 import { PromptPanel } from "./components/PromptPanel";
 import { StudioPlayer } from "./components/StudioPlayer";
@@ -8,6 +9,7 @@ import { player } from "./services/audio/player";
 import { usePlayerStore } from "./state/player-store";
 import { useComposedPlan } from "./state/use-composed-plan";
 import { useEndlessEvolution } from "./state/use-endless-evolution";
+import { useLiveMix } from "./state/use-live-mix";
 import { usePlayhead } from "./state/use-playhead";
 import { useStudioStore } from "./state/studio-store";
 
@@ -18,6 +20,9 @@ export function App() {
   const { plan: activePlan, status, startedAt } = usePlayerStore();
   const currentBar = usePlayhead(activePlan, status, startedAt);
   useEndlessEvolution(plan, activePlan, status, startedAt);
+  // The mixer acts on what plays; before playback it shows the composed plan.
+  const mixedPlan = activePlan?.version === 2 && status === "playing" ? activePlan : plan;
+  useLiveMix(mixedPlan, settings.mixer);
   // The playhead belongs to the playing plan; show it only when that is the one on screen.
   const timelineBar = activePlan === plan ? currentBar : null;
   return (
@@ -41,6 +46,7 @@ export function App() {
           <StyleMixer />
           <EmotionSpectrum />
           <ArrangementControls />
+          <EffectsControls plan={mixedPlan} />
           {plan && <Timeline plan={plan} currentBar={timelineBar}
             onSeek={activePlan === plan && status === "playing" ? (bar) => void player.seek(bar) : undefined} />}
         </div>

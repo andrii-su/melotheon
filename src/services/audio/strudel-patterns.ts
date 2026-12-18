@@ -11,6 +11,7 @@
  */
 import type { MusicBar, MusicPlanV2 } from "../../domain/music-plan";
 import { soundInfo, type SoundId, type SoundKind } from "../../engine/instruments";
+import type { Role } from "../../engine/styles";
 
 const STEPS = 16;
 
@@ -73,6 +74,8 @@ export interface CompiledSound {
 
 /** Compiled data for one v2 track. The session joins its bars with Strudel's `cat`, one bar per cycle. */
 export interface CompiledTrackV2 {
+  /** Arrangement role; the mixer addresses the track by it. */
+  readonly role: Role;
   readonly instrument: string;
   readonly gain: number;
   readonly envelope: { readonly attack: number; readonly decay: number; readonly sustain: number; readonly release: number };
@@ -93,6 +96,7 @@ export function compileTracksV2(plan: MusicPlanV2): CompiledTrackV2[] {
     const sound = track.timbre.sound === undefined ? undefined : compileSound(track.timbre.sound, track.bars);
     const drumSound = sound?.kind === "drum" ? sound.name : undefined;
     return {
+      role: track.role,
       instrument: track.timbre.waveform,
       gain: track.gain,
       envelope: {
