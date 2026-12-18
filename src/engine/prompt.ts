@@ -39,13 +39,16 @@ export interface ParsedPrompt {
 }
 
 interface Lexeme<T> {
-  /** Lower-case word prefixes; entries with spaces match consecutive words. */
+  /**
+   * Lower-case word prefixes; entries with spaces match consecutive words, and
+   * a trailing `$` requires the whole word to match.
+   */
   readonly stems: readonly string[];
   readonly value: T;
 }
 
 const styleLexicon: readonly Lexeme<StyleId>[] = [
-  { value: "dnb", stems: ["drum and bass", "drum & bass", "drum n bass", "dnb", "d&b", "jungle", "драм", "днб", "джангл"] },
+  { value: "dnb", stems: ["drum and bass", "drum & bass", "drum n bass", "dnb", "d&b", "jungle", "драм н бейс", "драм енд бейс", "драмбейс", "драменбейс", "днб", "джангл"] },
   { value: "ambient", stems: ["ambient", "амбієнт", "ембієнт", "drone", "дрон"] },
   { value: "lofi", stems: ["lofi", "lo fi", "chillhop", "лоуфай", "лофі", "лоу фай"] },
   { value: "house", stems: ["house", "хаус", "deep house", "дип"] },
@@ -58,14 +61,14 @@ const styleLexicon: readonly Lexeme<StyleId>[] = [
 const emotionLexicon: readonly Lexeme<EmotionPreset>[] = [
   { value: "calm", stems: ["calm", "relax", "peace", "quiet", "serene", "chill", "спокі", "розслаб", "тихи", "тиха", "тихо", "тихе", "умиротвор", "мирн"] },
   { value: "happy", stems: ["happy", "joy", "cheer", "uplift", "радіс", "весел", "щаслив", "життєрадіс"] },
-  { value: "sad", stems: ["sad", "melanchol", "sorrow", "grief", "lonely", "сум", "меланхол", "туж", "смут", "самотн"] },
+  { value: "sad", stems: ["sad$", "sadness", "melanchol", "sorrow", "grief", "lonely", "сумн", "сумо", "смуток", "меланхол", "туж", "смут", "самотн"] },
   { value: "tense", stems: ["tense", "tension", "suspense", "anxious", "anxiety", "напруж", "тривож", "саспенс"] },
   { value: "angry", stems: ["angry", "anger", "aggress", "rage", "fury", "furious", "злий", "злість", "злост", "агрес", "лют"] },
-  { value: "epic", stems: ["epic", "heroic", "grand", "triumph", "епічн", "героїч", "величн", "тріумф"] },
+  { value: "epic", stems: ["epic", "heroic", "majestic", "triumph", "епічн", "героїч", "величн", "тріумф"] },
   { value: "dreamy", stems: ["dream", "ethereal", "floating", "мрій", "сновид", "ефірн", "невагом"] },
   { value: "mysterious", stems: ["myster", "enigm", "eerie", "таємн", "загадк", "містич"] },
   { value: "energetic", stems: ["energ", "upbeat", "driving", "dance", "енерг", "драйв", "бадьор", "танц"] },
-  { value: "romantic", stems: ["romant", "love", "tender", "романт", "кохан", "любов", "ніжн"] },
+  { value: "romantic", stems: ["romant", "love$", "loving", "tender", "романт", "кохан", "любов", "ніжн"] },
   { value: "dark", stems: ["dark", "gloom", "sinister", "темн", "похмур", "зловіс"] },
   { value: "nostalgic", stems: ["nostalg", "memor", "wistful", "ностальг", "спогад"] },
 ];
@@ -93,7 +96,7 @@ const instrumentLexicon: readonly Lexeme<readonly Role[]>[] = [
 
 const shapeLexicon: readonly Lexeme<JourneyShape>[] = [
   { value: "arc", stems: ["build", "climax", "crescendo", "rising", "нароста", "кульмінац", "крещендо", "розгорта"] },
-  { value: "wave", stems: ["wave", "pulsing", "хвил"] },
+  { value: "wave", stems: ["wave", "pulsing", "хвиля", "хвилі", "хвилями", "хвилях", "хвилеподіб"] },
   { value: "return", stems: ["return", "back to", "поверта", "назад"] },
 ];
 
@@ -112,13 +115,17 @@ function findStem(tokens: readonly string[], stem: string): number {
   const words = stem.split(" ");
   for (let index = 0; index + words.length <= tokens.length; index++) {
     const last = words.length - 1;
-    const ok = words.every((word, offset) => offset === last ? tokens[index + offset].startsWith(word) : tokens[index + offset] === word);
+    const ok = words.every((word, offset) => {
+      const token = tokens[index + offset];
+      if (word.endsWith("$")) return token === word.slice(0, -1);
+      return offset === last ? token.startsWith(word) : token === word;
+    });
     if (ok) return index;
   }
   return -1;
 }
 
-interface Hit<T> { readonly value: T; readonly index: number; readonly term: string }
+interface Hit<T> { readonly value: T; readonly index: number; readonly term: string; readonly length: number }
 
 function findAll<T>(tokens: readonly string[], lexicon: readonly Lexeme<T>[]): Hit<T>[] {
   const hits: Hit<T>[] = [];
@@ -126,7 +133,7 @@ function findAll<T>(tokens: readonly string[], lexicon: readonly Lexeme<T>[]): H
     for (const stem of lexeme.stems) {
       const index = findStem(tokens, stem);
       if (index >= 0) {
-        hits.push({ value: lexeme.value, index, term: tokens.slice(index, index + stem.split(" ").length).join(" ") });
+        hits.push({ value: lexeme.value, index, term: tokens.slice(index, index + stem.split(" ").length).join(" "), length: stem.split(" ").length });
         break;
       }
     }
@@ -160,7 +167,12 @@ interface SegmentReading {
 
 function readSegment(tokens: readonly string[], matches: PromptMatch[]): SegmentReading {
   const styles: Partial<Record<StyleId, number>> = {};
+  const negated = (hit: Hit<unknown>) => precededBy(tokens, hit.index, negations, 2, true);
   for (const hit of findAll(tokens, styleLexicon)) {
+    if (negated(hit)) {
+      matches.push({ term: hit.term, category: "style", detail: `${styleProfiles[hit.value].label} excluded` });
+      continue;
+    }
     const weight = precededBy(tokens, hit.index, diminishers, 3) ? 0.35 : 1;
     styles[hit.value] = Math.max(styles[hit.value] ?? 0, weight);
     matches.push({ term: hit.term, category: "style", detail: `${styleProfiles[hit.value].label}${weight < 1 ? " (a touch)" : ""}` });
@@ -168,6 +180,10 @@ function readSegment(tokens: readonly string[], matches: PromptMatch[]): Segment
   let emotion: Emotion | null = null;
   let count = 0;
   for (const hit of findAll(tokens, emotionLexicon)) {
+    if (negated(hit)) {
+      matches.push({ term: hit.term, category: "emotion", detail: `not ${hit.value}` });
+      continue;
+    }
     count++;
     // Running average, so every named emotion weighs the same.
     emotion = emotion === null ? emotionPresets[hit.value] : mixEmotion(emotion, emotionPresets[hit.value], 1 / count);
@@ -231,7 +247,7 @@ function readRoles(tokens: readonly string[], matches: PromptMatch[]): Partial<R
 }
 
 function readTempo(text: string, matches: PromptMatch[]): number | undefined {
-  const found = /(\d{2,3})\s*(?:bpm|уд|ударів)/iu.exec(text);
+  const found = /(\d{2,3})\s*(?:bpm|уд(?:арів)?(?:\/хв)?)(?!\p{L})/iu.exec(text);
   if (!found) return undefined;
   const bpm = Math.min(300, Math.max(30, Number(found[1])));
   matches.push({ term: found[0], category: "tempo", detail: `${bpm} BPM` });
@@ -240,19 +256,20 @@ function readTempo(text: string, matches: PromptMatch[]): number | undefined {
 
 function readLength(text: string, tokens: readonly string[], bpm: number, matches: PromptMatch[]): number {
   const fit = (bars: number) => Math.min(MAX_BARS, Math.max(8, Math.round(bars / 4) * 4));
-  const barMatch = /(\d{1,3})\s*(?:bars?|такт)/iu.exec(text);
+  const barMatch = /(\d{1,3})\s*(?:bars?|такт(?:ів|и|у)?)(?!\p{L})/iu.exec(text);
   if (barMatch) {
     matches.push({ term: barMatch[0], category: "length", detail: `${fit(Number(barMatch[1]))} bars` });
     return fit(Number(barMatch[1]));
   }
-  const minuteMatch = /(\d+(?:[.,]\d+)?)\s*(?:min|minutes?|хв|хвилин)/iu.exec(text);
+  const minuteMatch = /(\d+(?:[.,]\d+)?)\s*(?:minutes?|mins?|хвилин[аиу]?|хв)(?!\p{L})/iu.exec(text);
   if (minuteMatch) {
     const bars = fit(Number(minuteMatch[1].replace(",", ".")) * bpm / 4);
     matches.push({ term: minuteMatch[0], category: "length", detail: `${bars} bars` });
     return bars;
   }
-  if (findStem(tokens, "short") >= 0 || findStem(tokens, "корот") >= 0) return 32;
-  if (findStem(tokens, "long") >= 0 || findStem(tokens, "довг") >= 0) return 128;
+  const has = (...words: string[]) => words.some((word) => findStem(tokens, word) >= 0);
+  if (has("short$", "корот")) return 32;
+  if (has("long$", "довгий$", "довга$", "довге$", "довгу$")) return 128;
   return DEFAULT_BARS;
 }
 
@@ -260,8 +277,11 @@ const englishTonics: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a:
 const ukrainianTonics: Record<string, number> = { до: 0, ре: 2, мі: 4, фа: 5, соль: 7, ля: 9, сі: 11 };
 
 function readTonic(text: string, matches: PromptMatch[]): number | undefined {
-  const english = /\b(?:in|key of)\s+([a-g])\s*(#|♯|b|♭)?(?=\s|$|[,.;])/iu.exec(text);
-  const ukrainian = /(?:^|\s)(до|ре|мі|фа|соль|ля|сі)(?:\s*(дієз|бемоль))?\s+(?:мажор|мінор)/iu.exec(text);
+  // A capital note name after "in"/"key of" ("in F#"), or any note name before major/minor ("a minor").
+  // Lower-case "in a" is ordinary English, so it is not read as a key.
+  const english = /\b(?:[Ii]n|[Kk]ey of)\s+([A-G])(#|♯|b|♭)?(?=[\s,.;]|$)/u.exec(text)
+    ?? /\b([a-g])(#|♯|b|♭)?\s*(?:major|minor)\b/iu.exec(text);
+  const ukrainian = /(?:^|\s)(до|ре|мі|фа|соль|ля|сі)(?:\s*(дієз|бемоль))?\s+(?:мажор|мінор)(?!\p{L})/iu.exec(text);
   let tonic: number | undefined;
   if (english) tonic = englishTonics[english[1].toLowerCase()] + (english[2] === "#" || english[2] === "♯" ? 1 : english[2] ? -1 : 0);
   else if (ukrainian) tonic = ukrainianTonics[ukrainian[1].toLowerCase()] + (ukrainian[2] === "дієз" ? 1 : ukrainian[2] ? -1 : 0);
@@ -292,7 +312,9 @@ export function parsePrompt(prompt: string): ParsedPrompt {
   const tokens = tokenize(prompt);
   const segments = splitSegments(prompt);
   const readings = (segments.length > 0 ? segments : [[]]).map((segment) => readSegment(segment, matches));
-  const shapeHit = findAll(tokens, shapeLexicon)[0];
+  // Words that named a style ("synth wave") must not also set the journey shape.
+  const styleWords = new Set(findAll(tokens, styleLexicon).flatMap((hit) => tokens.slice(hit.index, hit.index + hit.length)));
+  const shapeHit = findAll(tokens.filter((token) => !styleWords.has(token)), shapeLexicon)[0];
   if (shapeHit) matches.push({ term: shapeHit.term, category: "shape", detail: shapeHit.value });
   const emotion = buildEmotionCurve(readings, shapeHit?.value);
   const styles = buildStyleTimeline(readings, emotion[0].emotion);

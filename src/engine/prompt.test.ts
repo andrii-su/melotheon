@@ -81,4 +81,34 @@ describe("parsePrompt", () => {
   it("titles the piece from the prompt", () => {
     expect(parsePrompt("night drive synthwave").intent.title).toBe("Night drive synthwave");
   });
+
+  it("does not read ordinary words as keys, lengths or shapes", () => {
+    expect(parsePrompt("rain in a forest").intent.tonic).toBeUndefined();
+    expect(parsePrompt("lofi for a café in a quiet city").intent.tonic).toBeUndefined();
+    expect(parsePrompt("перехід до мажорного звучання").intent.tonic).toBeUndefined();
+    expect(parsePrompt("2 minor chords").intent.bars).toBe(64);
+    expect(parsePrompt("хвилі на березі").intent.bars).toBe(64);
+    expect(parsePrompt("melancholic longing").intent.bars).toBe(64);
+    expect(categories("техно на 2 хвилини")).not.toContain("shape");
+    expect(categories("synth wave night drive")).not.toContain("shape");
+    expect(parsePrompt("техно на 2 хвилини, 120 bpm").intent.bars).toBe(60);
+  });
+
+  it("still reads explicit keys", () => {
+    expect(parsePrompt("a ballad in a minor").intent.tonic).toBe(9);
+    expect(parsePrompt("key of E").intent.tonic).toBe(4);
+  });
+
+  it("avoids over-matching short stems", () => {
+    expect(parsePrompt("драматичний саундтрек").intent.styles[0].mix).toEqual({ cinematic: 1 });
+    expect(categories("суміш стилів")).not.toContain("emotion");
+    expect(categories("grand piano")).not.toContain("emotion");
+    expect(categories("lovely")).not.toContain("emotion");
+  });
+
+  it("excludes negated styles and emotions", () => {
+    expect(parsePrompt("lofi without jazz").intent.styles[0].mix).toEqual({ lofi: 1 });
+    expect(parsePrompt("лоуфай без джазу").intent.styles[0].mix).toEqual({ lofi: 1 });
+    expect(parsePrompt("calm but not sad").intent.emotion[0].emotion).toEqual(emotionPresets.calm);
+  });
 });

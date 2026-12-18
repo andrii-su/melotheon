@@ -66,6 +66,8 @@ export class LlmPromptInterpreter implements PromptInterpreter {
       if (!parsed.success) throw new LlmResponseError("The model reply is not a valid MusicIntent", { cause: parsed.error });
       return { intent: parsed.data, matches: [], provider: this.id };
     } catch (error) {
+      // Any failure after cancellation is a cancellation, whatever the transport threw.
+      if (request.signal?.aborted) throw new DOMException("Interpretation cancelled", "AbortError");
       if (error instanceof DOMException && error.name === "AbortError") throw error;
       if (!this.options.fallback) throw error;
       const result = await this.options.fallback.interpret(request);

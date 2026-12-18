@@ -58,6 +58,15 @@ describe("LlmPromptInterpreter", () => {
   });
 });
 
+describe("LlmPromptInterpreter cancellation", () => {
+  it("reports a cancelled transport failure as AbortError, not as a fallback result", async () => {
+    const controller = new AbortController();
+    const transport: LlmTransport = async () => { controller.abort(new Error("custom reason")); throw new Error("socket closed"); };
+    const interpreter = new LlmPromptInterpreter({ transport, fallback: new LocalPromptInterpreter() });
+    await expect(interpreter.interpret({ prompt: "x", signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
 describe("createHttpTransport", () => {
   it("POSTs JSON and parses the reply", async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify(validIntent), { status: 200 }));
