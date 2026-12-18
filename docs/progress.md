@@ -1,38 +1,79 @@
-# Progress — generative engine (night of 2026-12-17)
+# Progress — generative engine (night of 2026-12-17 → 18)
 
 Goal: turn the static four-beat loop into a seeded generative engine that
-evolves over time (theory, styles, emotions, prompts, sections, UI).
+evolves over time (theory, styles, emotions, prompts, sections, UI), and
+research Hugging Face models.
 
-## Plan (stacked PRs)
+## Summary for the morning
 
-1. `feat/engine-core` — seeded RNG, theory (modes, chords, voice leading),
-   harmony (progressions), rhythm, motifs and mutations, melody.
-2. `feat/engine-emotion-styles` — emotion model and curves, style profiles,
-   weighted style blending and transitions.
-3. `feat/engine-arrangement` — sections and tension arc, orchestration,
-   MusicPlan v2 (multi-bar, sections), Strudel rendering.
-4. `feat/prompt-interpreter` — prompt → request: provider contract, local
-   keyword parser, LLM adapter with a mocked transport.
-5. `feat/generative-ui` — prompt, style mixer, emotion spectrum, timeline.
-6. `docs/huggingface-models` — model research and recommendation (separate).
+Eight PRs, all with typecheck, tests and build passing. Merge the stack in
+order; each PR's description lists its base.
 
-## Done
+| PR | Branch | Base | What |
+|----|--------|------|------|
+| #17 | `feat/engine-core` | `main` | Seeded RNG, theory, harmony, rhythm, motifs and mutations, melody |
+| #19 | `feat/engine-emotion-styles` | #17 | Emotion spectrum, curves and journeys; 8 style profiles, blending, crossfades |
+| #20 | `feat/engine-arrangement` | #19 | Form and tension arc, per-role parts, `compose()` → MusicPlan v2, Strudel rendering |
+| #21 | `feat/prompt-interpreter` | #20 | English/Ukrainian keyword parser, interpreter contract, LLM adapter (mocked) |
+| #22 | `feat/generative-ui` | #21 | Studio UI: prompt, style mixer, emotion pad, arrangement, timeline, playhead |
+| #24 | `feat/endless-evolution` | #22 | "Evolve endlessly": drifting continuations instead of a loop |
+| #23 | `feat/model-provider-contract` | #20 | AI model provider contracts and a MIDI → plan quantiser |
+| #18 | `docs/huggingface-models` | `main` | Hugging Face model comparison and recommendation |
 
-- PR 1 (#17): engine core (`src/engine/`).
-- PR 6 (#18): Hugging Face research, `docs/huggingface-models.md`.
-- PR 2 (#19): emotion model (`emotion.ts`) and styles (`styles.ts`).
-- PR 3 (#20): form, parts, arranger, MusicPlan v2 and Strudel v2 rendering.
-- PR 4 (#21): prompt parser, interpreter contract, LLM adapter, PromptPlanGenerator.
-- Review fixes on #20 (fuzzed 900 requests): muted roles, style labels, mix normalisation, chord stabilising.
-- Perf fix on #20: per-bar `cat()` instead of long `<…>` (scheduler lag 1.1 s → ~1 ms).
-- PR 5: studio UI (prompt, style mixer, emotion pad, arrangement, timeline, playhead); v1 composer UI removed.
+Base branches were updated by merge commits, not rebases (force pushes are
+blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 
-## Next
+### How it was checked
 
-- PR 2 onwards, in order.
+- `npm run typecheck`, `npm test` (157 tests at the top of the stack; 38
+  before), `npm run build` before every push.
+- A seeded property test composes 40 random requests (4–256 bars, mixed
+  styles, extreme emotions, muted roles) and checks schema validity,
+  compilation and determinism. It found the out-of-range melody bug.
+- Two read-only review agents: one fuzzed `compose()` with 900 requests, the
+  other probed the parser with realistic prompts and read the UI and timers.
+  Every bug-level finding is fixed with a test; two minor ones are documented
+  instead (evolution folds in unapplied edits; "from … to" over-splitting).
+- Headless Chromium through the Vite dev server: prompt → controls →
+  Play reaches `playing` with the playhead advancing; endless mode hands
+  over cycles on time; Stop cancels pending hand-overs.
+- Performance: a 68-bar plan written as one `<…>` mini-notation string per
+  track starved Strudel's scheduler (timer lag up to 1.1 s). Per-bar
+  patterns joined with `cat()` bring it to ~1 ms mean.
 
-## Open questions
+### Not verified
 
-- Strudel cannot be imported in Node/vitest (`@kabelsalat/web` exposes only a
-  browser build), so mini-notation output is tested by string, and parsing is
-  checked in a real browser (Playwright) instead.
+- **Nobody has listened to it.** Levels, timbres, the noise-based drums and
+  style character need tuning by ear.
+- Browsers other than headless Chromium; mobile layout beyond CSS breakpoints.
+- Hugging Face browser speeds (estimates in the doc); no model was downloaded.
+
+## Open questions (my recommendation first)
+
+1. **Old v1 composer UI was removed in #22.** The engine's style blending
+   supersedes it; v1 plans stay valid in the schema. Recommended: keep it
+   removed. If you want it back as a "simple loop" mode, it is in git history.
+2. **Drum sounds.** Drums use synths and noise (no samples), as before.
+   Recommended next: optional small sample pack (e.g. Strudel's default
+   drum machines) behind a setting, since synth drums are the weakest part.
+3. **Endless hand-over gap.** Each cycle restarts the scheduler (short gap).
+   Recommended: offset the next plan by the current cycle and swap patterns
+   without restarting; needs a session API change.
+4. **First AI model.** The research recommends a symbolic MIDI-LLM ONNX
+   export (~1 GB, WebGPU) feeding the renderer through #23's quantiser,
+   rather than MusicGen (CC-BY-NC weights). Needs your call on download size
+   and licence before any implementation.
+5. **PR #16 (IndexedDB, another session)** stores `MusicPlan`. With #20 the
+   schema is a v1|v2 union, so its records keep validating; presets could now
+   also store `StudioSettings`, which is smaller and editable. Recommended:
+   store settings + seed, regenerate plans on load.
+
+## Next steps
+
+- Listen-test and tune styles, levels and drum sounds.
+- Gapless endless hand-over.
+- Save studio settings as presets once #16 lands.
+- Prompt parser: more vocabulary; "from … to …" only when both sides contain
+  recognised terms (now it also splits ordinary phrases, harmless unless both
+  halves name emotions).
+- CI (#15 from another session) will run these tests on PRs.

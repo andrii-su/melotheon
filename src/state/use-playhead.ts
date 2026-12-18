@@ -9,14 +9,14 @@ import type { PlayerStatus } from "./player-store";
  *
  * @returns The current bar, or null when nothing multi-bar is playing.
  */
-export function usePlayhead(plan: MusicPlan | null, status: PlayerStatus): number | null {
+export function usePlayhead(plan: MusicPlan | null, status: PlayerStatus, startedAt: number | null): number | null {
   const [bar, setBar] = useState<number | null>(null);
   useEffect(() => {
-    if (status !== "playing" || plan?.version !== 2) {
+    if (status !== "playing" || plan?.version !== 2 || startedAt === null) {
       setBar(null);
       return;
     }
-    const started = performance.now();
+    const started = startedAt;
     const barSeconds = 240 / plan.bpm;
     let frame = 0;
     const tick = () => {
@@ -26,6 +26,6 @@ export function usePlayhead(plan: MusicPlan | null, status: PlayerStatus): numbe
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [plan, status]);
+  }, [plan, status, startedAt]);
   return bar;
 }

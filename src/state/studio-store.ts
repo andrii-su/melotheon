@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { applyIntent, defaultStudioSettings, type StudioSettings } from "../domain/studio";
+import { applyIntent, defaultStudioSettings, evolveSettings, type StudioSettings } from "../domain/studio";
 import type { Emotion } from "../engine/emotion";
 import type { MusicIntent, PromptMatch } from "../engine/prompt";
 
@@ -18,6 +18,13 @@ interface StudioState {
   applyInterpretation: (intent: MusicIntent, matches: readonly PromptMatch[], provider: string) => void;
   /** Pick a new random seed, giving a new variation of the same settings. */
   reseed: () => void;
+  /** When true, each finished arrangement is followed by an evolved continuation. */
+  endless: boolean;
+  /** Continuations composed since endless mode started (0 = the original). */
+  cycle: number;
+  setEndless: (endless: boolean) => void;
+  /** Advance to the next cycle's settings; `tonic` is the key of the cycle that ended. */
+  evolve: (tonic: number) => void;
   reset: () => void;
 }
 
@@ -26,6 +33,8 @@ export const useStudioStore = create<StudioState>()((set) => ({
   settings: defaultStudioSettings,
   matches: [],
   interpretedBy: null,
+  endless: false,
+  cycle: 0,
   update: (change) => set((state) => ({ settings: { ...state.settings, ...change } })),
   setEmotion: (target, emotion) => set((state) => ({
     settings: {
@@ -38,5 +47,9 @@ export const useStudioStore = create<StudioState>()((set) => ({
     settings: applyIntent(state.settings, intent), matches, interpretedBy: provider,
   })),
   reseed: () => set((state) => ({ settings: { ...state.settings, seed: Math.random().toString(36).slice(2, 8) } })),
-  reset: () => set({ settings: defaultStudioSettings, matches: [], interpretedBy: null }),
+  setEndless: (endless) => set({ endless, cycle: 0 }),
+  evolve: (tonic) => set((state) => ({
+    settings: evolveSettings(state.settings, state.cycle + 1, tonic), cycle: state.cycle + 1,
+  })),
+  reset: () => set({ settings: defaultStudioSettings, matches: [], interpretedBy: null, endless: false, cycle: 0 }),
 }));

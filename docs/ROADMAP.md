@@ -41,5 +41,6 @@
 - [x] Song form with tension arc; per-role parts; `compose` → MusicPlan v2.
 - [x] Studio UI: prompt, style mixer, emotion pad, arrangement, timeline.
 - [ ] Listen-test and tune the styles (levels, timbres, drum sounds) by ear.
-- [ ] Endless mode: compose the next arrangement as the current one ends.
+- [x] Endless mode: compose the next arrangement as the current one ends.
+- [ ] Gapless hand-over between cycles (today the scheduler restarts, leaving a short gap).
 - [ ] Optional AI providers (see docs/huggingface-models.md).

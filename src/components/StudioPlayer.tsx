@@ -3,6 +3,7 @@ import type { MusicPlanV2 } from "../domain/music-plan";
 import { player } from "../services/audio/player";
 import { preloadStrudel } from "../services/audio/strudel-audio-engine";
 import { usePlayerStore } from "../state/player-store";
+import { useStudioStore } from "../state/studio-store";
 
 interface StudioPlayerProps {
   plan: MusicPlanV2 | null;
@@ -15,6 +16,7 @@ const LOAD_ERROR = "Unable to load the audio engine. Please retry.";
 /** Play/Stop for the composed plan; changed settings can be applied while playing. */
 export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
   const { status, error: playError, plan: activePlan } = usePlayerStore();
+  const { endless, cycle, setEndless } = useStudioStore();
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const changed = plan !== null && plan !== activePlan;
@@ -44,7 +46,11 @@ export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
     <section className="demo-player" aria-labelledby="player-title">
       <p className="eyebrow">Listen</p>
       <h2 id="player-title">{plan?.title ?? "Nothing to play yet"}</h2>
-      {plan && <p>{plan.bpm} BPM · {plan.key} · {plan.bars} bars · {plan.tracks.length} instruments · loops at the end</p>}
+      {plan && <p>{plan.bpm} BPM · {plan.key} · {plan.bars} bars · {plan.tracks.length} instruments · {endless ? "evolves at the end" : "loops at the end"}</p>}
+      <label className="toggle">
+        <input type="checkbox" checked={endless} onChange={(event) => setEndless(event.target.checked)} />
+        Evolve endlessly{endless && cycle > 0 ? ` · cycle ${cycle + 1}` : ""}
+      </label>
       <div className="transport">
         <button onClick={() => { if (plan) void player.play(plan); }}
           disabled={!ready || !plan || status === "loading" || (status === "playing" && !changed)}>
