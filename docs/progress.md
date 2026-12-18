@@ -26,8 +26,11 @@ order; each PR's description lists its base.
 | #23 | `feat/model-provider-contract` | #20 | AI model provider contracts and a MIDI → plan quantiser |
 | #18 | `docs/huggingface-models` | `main` | Hugging Face model comparison and recommendation |
 
-Base branches were updated by merge commits, not rebases (force pushes are
-blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
+#17–#26 reached `main`. #23, #25 and #29–#32 were merged into their base
+branches after those had already merged, so they never reached `main`; one
+PR (`feat/engine-stack-to-main`) merges those branches into `main` and fixes
+CI. Lesson: with stacked PRs, merge bottom-up and let GitHub retarget each
+PR to `main` (deleting the merged base branch does this) before merging it.
 
 ### How it was checked
 
@@ -86,4 +89,7 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 - Listen-test and tune styles, levels and drum sounds.
 - Save studio settings as presets once #16 lands.
 - Prompt parser: more vocabulary (the "from … to …" over-splitting is fixed in #25).
-- CI (#15 from another session) will run these tests on PRs.
+- CI (#15) runs typecheck, tests and build on PRs. Most open Dependabot PRs
+  are major bumps (Vite 8, Vitest 5, TypeScript 7, @vitejs/plugin-react 6);
+  they need their own migration PRs, and `@strudel/web` must move together
+  with `@strudel/soundfonts` (see CLAUDE.md).

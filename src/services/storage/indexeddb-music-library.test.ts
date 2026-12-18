@@ -1,6 +1,6 @@
 import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { demoPlan } from "../../domain/demo-plan";
+import { MusicPlanV1Schema } from "../../domain/music-plan";
 import { openDatabase, runTransaction, toLibraryError, type Migration } from "./indexeddb";
 import {
   IndexedDbMusicLibrary,
@@ -9,6 +9,16 @@ import {
   LIBRARY_STORES,
 } from "./indexeddb-music-library";
 import { HISTORY_LIMIT, LibraryError, type HistoryEntry, type Preset } from "./music-library";
+
+const demoPlan = MusicPlanV1Schema.parse({
+  version: 1,
+  title: "First light",
+  bpm: 100,
+  tracks: [
+    { id: "melody", instrument: "sine", notes: [60, 64, 67, null, 72, 67, 64, null], gain: 0.18 },
+    { id: "bass", instrument: "triangle", notes: [36, null, 43, null], gain: 0.12 },
+  ],
+});
 
 const at = (ms: number): string => new Date(Date.UTC(2026, 0, 1) + ms).toISOString();
 const preset = (id: string, change: Partial<Preset> = {}): Preset => ({
