@@ -58,6 +58,10 @@ describe("style timelines", () => {
     expect(StyleTimelineSchema.safeParse([...timeline].reverse()).success).toBe(false);
   });
 
+  it("normalises mixes outside the keyframe range", () => {
+    expect(mixAt([{ at: 0.5, mix: { ambient: 0.1 } }, { at: 1, mix: { techno: 1 } }], 0)).toEqual({ ambient: 1 });
+  });
+
   it("crossfades smoothly between keyframes", () => {
     expect(mixAt(timeline, 0)).toEqual({ ambient: 1 });
     expect(mixAt(timeline, 0.5)).toEqual({ ambient: 0.5, techno: 0.5 });
