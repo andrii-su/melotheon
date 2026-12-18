@@ -42,7 +42,7 @@ describe("MusicPlan compilation", () => {
 });
 
 describe("MusicPlan v2 compilation", () => {
-  it("compiles bars into per-cycle patterns with envelope, filter and swing", () => {
+  it("compiles bars into per-bar patterns with envelope, filter and swing", () => {
     const bar = { events: [{ step: 0, length: 4, pitches: [36], velocity: 1 }], level: 0.5, cutoff: 900 };
     const result = compileMusicPlan({
       version: 2, title: "Two bars", bpm: 120, swing: 0.3, key: "C ionian", seed: "s", bars: 2,
@@ -57,9 +57,12 @@ describe("MusicPlan v2 compilation", () => {
       cps: 0.5,
       swing: 0.3,
       tracks: [{
-        notes: "<[36@4 ~@12] ~>", instrument: "triangle", gain: 0.3,
-        velocity: "<[0.5@4 0@12] 0>", cutoff: "<900 900>",
+        instrument: "triangle", gain: 0.3,
         envelope: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.1 },
+        bars: [
+          { notes: "[36@4 ~@12]", velocity: "[0.5@4 0@12]", cutoff: 900 },
+          { notes: "~", velocity: "0", cutoff: 900 },
+        ],
       }],
     });
   });

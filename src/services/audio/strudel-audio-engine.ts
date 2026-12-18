@@ -1,16 +1,16 @@
 import { MusicPlanSchema, type MusicPlan } from "../../domain/music-plan";
 import type { AudioEngine } from "./audio-engine";
-import { compileTracksV2 } from "./strudel-patterns";
+import { compileTracksV2, type CompiledTrackV2 } from "./strudel-patterns";
 
-/** One Strudel voice. v2-only fields are absent for v1 plans. */
-export interface CompiledTrack {
+/** One v1 Strudel voice: a single looping bar. */
+export interface CompiledTrackV1 {
   readonly notes: string;
   readonly instrument: string;
   readonly gain: number;
-  readonly velocity?: string;
-  readonly cutoff?: string;
-  readonly envelope?: { readonly attack: number; readonly decay: number; readonly sustain: number; readonly release: number };
 }
+
+/** One Strudel voice. v2 tracks carry per-bar data (see `strudel-patterns.ts`). */
+export type CompiledTrack = CompiledTrackV1 | CompiledTrackV2;
 
 /** Patterns and timing ready for a Strudel session. One cycle is one four-beat bar. */
 export interface CompiledPlan {
