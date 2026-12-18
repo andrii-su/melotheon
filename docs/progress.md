@@ -100,10 +100,10 @@ merge resolution.
   (about 12 s).
 - Owner (2026-12-18): the style sliders should become a more convenient
   interface. With 19 genres the list is long, especially on a phone
-  (`docs/screenshots/genres-mobile.png`). Plan for Part 5: genre chips
-  grouped by family (electronic, hip hop, metal, band, calm); tapping a chip
-  adds it, and only chosen genres show a compact weight control
-  (touch / half / lead); the end mix of a crossfade uses the same chips.
+  (`docs/screenshots/genres-mobile.png`). Owner decision: a genre map
+  replaces the sliders (not chips): #40. When both are merged, give these
+  genres a family in `styleFamilies` (hip hop, trap, drill, phonk → hiphop;
+  deathcore → heavy; pop, funk, reggaeton → groove).
 - Open: genre character is tuned by measurement and theory, not by ear.
   Recommended: a listening pass on trap, drill and phonk 808 levels.
 
