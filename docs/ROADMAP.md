@@ -42,5 +42,5 @@
 - [x] Studio UI: prompt, style mixer, emotion pad, arrangement, timeline.
 - [ ] Listen-test and tune the styles (levels, timbres, drum sounds) by ear.
 - [x] Endless mode: compose the next arrangement as the current one ends.
-- [ ] Gapless hand-over between cycles (today the scheduler restarts, leaving a short gap).
+- [x] Gapless hand-over between cycles: the next plan is queued on the running scheduler at the loop boundary.
 - [ ] Optional AI providers (see docs/huggingface-models.md).

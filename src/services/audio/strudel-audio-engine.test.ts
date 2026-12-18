@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileMusicPlan, StrudelAudioEngine, type StrudelSession } from "./strudel-audio-engine";
+import { compileMusicPlan, StrudelAudioEngine, type CompiledPlan, type StrudelSession } from "./strudel-audio-engine";
 import type { MusicPlan } from "../../domain/music-plan";
 
 const plan: MusicPlan = {
@@ -10,13 +10,19 @@ const plan: MusicPlan = {
 function session() {
   let playing = false;
   let starts = 0;
+  const continued: CompiledPlan[] = [];
   const runtime: StrudelSession = {
     resume: async () => {},
     start: async () => { playing = true; starts++; },
+    continueWith: (next) => {
+      if (!playing) throw new Error("Nothing is playing");
+      continued.push(next);
+      return 2.5;
+    },
     stop: () => { playing = false; },
     suspend: async () => {},
   };
-  return { runtime, playing: () => playing, starts: () => starts };
+  return { runtime, playing: () => playing, starts: () => starts, continued };
 }
 
 function deferred<T>() {
@@ -29,6 +35,7 @@ describe("MusicPlan compilation", () => {
   it("converts a four-beat bar at 120 BPM into half a cycle per second", () => {
     expect(compileMusicPlan(plan)).toEqual({
       cps: 0.5,
+      bars: 1,
       tracks: [{ notes: "60 ~ 64 67", instrument: "sine", gain: 0.2 }],
     });
   });
@@ -55,6 +62,7 @@ describe("MusicPlan v2 compilation", () => {
     });
     expect(result).toEqual({
       cps: 0.5,
+      bars: 2,
       swing: 0.3,
       tracks: [{
         instrument: "triangle", gain: 0.3,
@@ -164,4 +172,40 @@ describe("StrudelAudioEngine lifecycle", () => {
     expect(suspended).toBe(true);
   });
 
+
+  it("queues a continuation on the playing session and reports when it starts", async () => {
+    const audio = session();
+    const engine = new StrudelAudioEngine(async () => audio.runtime);
+    await engine.play(plan);
+    await expect(engine.continueWith({ ...plan, bpm: 90 })).resolves.toBe(2.5);
+    expect(audio.continued).toHaveLength(1);
+    expect(audio.continued[0]!.cps).toBeCloseTo(90 / 240);
+    expect(audio.starts()).toBe(1);
+  });
+
+  it("rejects a continuation when nothing is playing", async () => {
+    const audio = session();
+    const engine = new StrudelAudioEngine(async () => audio.runtime);
+    await expect(engine.continueWith(plan)).rejects.toThrow(/nothing is playing/i);
+    await engine.play(plan);
+    await engine.stop();
+    await expect(engine.continueWith(plan)).rejects.toThrow(/nothing is playing/i);
+  });
+
+  it("cancels a continuation superseded by Stop before it reaches the session", async () => {
+    const audio = session();
+    const started = deferred<void>();
+    const release = deferred<void>();
+    const start = audio.runtime.start;
+    audio.runtime.start = async (compiled) => { started.resolve(); await release.promise; await start(compiled); };
+    const engine = new StrudelAudioEngine(async () => audio.runtime);
+    const playing = engine.play(plan).catch(() => {});
+    await started.promise;
+    const continuing = engine.continueWith(plan);
+    void engine.stop();
+    release.resolve();
+    await expect(continuing).rejects.toMatchObject({ name: "AbortError" });
+    await playing;
+    expect(audio.continued).toHaveLength(0);
+  });
 });

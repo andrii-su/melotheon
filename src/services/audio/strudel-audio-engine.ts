@@ -15,6 +15,8 @@ export type CompiledTrack = CompiledTrackV1 | CompiledTrackV2;
 /** Patterns and timing ready for a Strudel session. One cycle is one four-beat bar. */
 export interface CompiledPlan {
   readonly cps: number;
+  /** Cycles (bars) before the plan repeats: 1 for v1. */
+  readonly bars: number;
   /** v2 only: 0–1 swing of off-beat sixteenths. */
   readonly swing?: number;
   readonly tracks: readonly CompiledTrack[];
@@ -27,9 +29,10 @@ export interface CompiledPlan {
  */
 export function compileMusicPlan(input: MusicPlan): CompiledPlan {
   const plan = MusicPlanSchema.parse(input);
-  if (plan.version === 2) return { cps: plan.bpm / 240, swing: plan.swing, tracks: compileTracksV2(plan) };
+  if (plan.version === 2) return { cps: plan.bpm / 240, bars: plan.bars, swing: plan.swing, tracks: compileTracksV2(plan) };
   return {
     cps: plan.bpm / 240,
+    bars: 1,
     tracks: plan.tracks.map((track) => ({
       notes: track.notes.map((note) => note === null ? "~" : String(note)).join(" "),
       instrument: track.instrument,
@@ -42,6 +45,13 @@ export function compileMusicPlan(input: MusicPlan): CompiledPlan {
 export interface StrudelSession {
   resume(): Promise<void>;
   start(plan: CompiledPlan): Promise<void>;
+  /**
+   * Queue `plan` to start when the playing plan next reaches its end, without
+   * stopping the scheduler.
+   * @returns Seconds until the new plan starts.
+   * @throws {Error} When nothing is playing.
+   */
+  continueWith(plan: CompiledPlan): number;
   stop(): void;
   suspend(): Promise<void>;
 }
@@ -110,6 +120,26 @@ export class StrudelAudioEngine implements AudioEngine {
     });
     this.pending = operation.catch(() => {});
     await operation;
+  }
+
+  /**
+   * Start `plan` seamlessly when the playing plan reaches the end of its loop.
+   *
+   * @returns Seconds until the new plan starts.
+   * @throws {DOMException} `AbortError` when a newer play, stop or continuation supersedes it.
+   * @throws {Error} When nothing is playing.
+   */
+  async continueWith(plan: MusicPlan): Promise<number> {
+    if (this.disposed) throw new Error("Audio engine has been disposed");
+    const compiled = compileMusicPlan(plan);
+    const revision = ++this.revision;
+    const operation = this.pending.then(() => {
+      if (this.disposed || revision !== this.revision) throw new DOMException("Playback cancelled", "AbortError");
+      if (!this.session) throw new Error("Nothing is playing");
+      return this.session.continueWith(compiled);
+    });
+    this.pending = operation.then(() => {}, () => {});
+    return operation;
   }
 
   async stop(): Promise<void> {

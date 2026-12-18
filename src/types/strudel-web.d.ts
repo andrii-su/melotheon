@@ -11,8 +11,19 @@ declare module "@strudel/web" {
     sustain(level: number): Pattern;
     release(seconds: number): Pattern;
     swingBy(amount: number, slices: number): Pattern;
+    /** Delay by a number of cycles. */
+    late(cycles: number): Pattern;
+    /** Keep events whose start passes the test (the start is a Fraction; use valueOf()). */
+    filterWhen(test: (begin: { valueOf(): number }) => boolean): Pattern;
   }
   interface Repl {
+    scheduler: {
+      now(): number;
+      /** Cycle where the last scheduler tick's query ended (Cyclist internals). */
+      lastEnd?: number;
+      /** Cycle where the last scheduler tick's query began (Cyclist internals). */
+      lastBegin?: number;
+    };
     setCps(cps: number): unknown;
     setPattern(pattern: Pattern, autostart: boolean): Promise<unknown>;
   }
