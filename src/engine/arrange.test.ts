@@ -124,3 +124,18 @@ describe("metal", () => {
     for (const event of voiced) expect(event.pitches[1] - event.pitches[0]).toBe(7);
   });
 });
+
+describe("harmony over the piece", () => {
+  it("keeps developing in long pieces instead of cycling one progression", () => {
+    const plan = compose({ ...request, bars: 128 });
+    const windows = new Set(Array.from({ length: 32 }, (_, index) =>
+      plan.timeline.slice(index * 4, index * 4 + 4).map((bar) => `${bar.key}:${bar.chord}`).join(" ")));
+    expect(windows.size).toBeGreaterThan(16);
+  });
+
+  it("records each bar's key in the timeline", () => {
+    const plan = compose(request);
+    expect(plan.timeline.every((bar) => typeof bar.key === "string")).toBe(true);
+    expect(plan.timeline[0].key).toBe(plan.key);
+  });
+});

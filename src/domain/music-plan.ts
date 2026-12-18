@@ -75,6 +75,8 @@ export const TimelineBarSchema = z.strictObject({
   chord: z.string().max(12),
   style: z.string().max(120),
   mode: z.enum(Object.keys(modeIntervals) as [ModeName, ...ModeName[]]),
+  /** Key of the bar, e.g. "E aeolian"; it changes when the piece modulates. Absent in older plans. */
+  key: z.string().max(24).optional(),
   energy: unit,
   tension: unit,
   valence: unit,
