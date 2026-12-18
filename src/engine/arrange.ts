@@ -227,7 +227,10 @@ function roleEvents(role: Role, rng: Rng, context: BarContext, phraseBar: Phrase
 function tempo(request: CompositionRequest, opening: BarState): number {
   if (request.bpm !== undefined) return request.bpm;
   const damped = 1 + (opening.params.tempoFactor - 1) * 0.5;
-  return Math.min(300, Math.max(30, Math.round(opening.style.bpm * damped)));
+  // The mood moves the tempo, but within the genres' own range, so a calm house track is still house.
+  const { min, max } = opening.style.bpmRange;
+  const moved = Math.min(Math.floor(max), Math.max(Math.ceil(min), Math.round(opening.style.bpm * damped)));
+  return Math.min(300, Math.max(30, moved));
 }
 
 function styleLabel(mix: StyleMix): string {

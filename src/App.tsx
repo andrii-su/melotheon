@@ -1,9 +1,9 @@
 import { ArrangementControls } from "./components/ArrangementControls";
 import { EffectsControls } from "./components/EffectsControls";
 import { EmotionSpectrum } from "./components/EmotionSpectrum";
+import { GenreMap } from "./components/GenreMap";
 import { PromptPanel } from "./components/PromptPanel";
 import { StudioPlayer } from "./components/StudioPlayer";
-import { StyleMixer } from "./components/StyleMixer";
 import { Timeline } from "./components/Timeline";
 import { player } from "./services/audio/player";
 import { usePlayerStore } from "./state/player-store";
@@ -25,6 +25,7 @@ export function App() {
   useLiveMix(mixedPlan, settings.mixer);
   // The playhead belongs to the playing plan; show it only when that is the one on screen.
   const timelineBar = activePlan === plan ? currentBar : null;
+  const position = plan?.version === 2 && timelineBar !== null ? (plan.bars <= 1 ? 0 : timelineBar / (plan.bars - 1)) : null;
   return (
     <main className="workspace">
       <header>
@@ -43,7 +44,7 @@ export function App() {
       <div className="studio-grid">
         <div className="studio-main">
           <PromptPanel />
-          <StyleMixer />
+          <GenreMap position={position} />
           <EmotionSpectrum />
           <ArrangementControls />
           <EffectsControls plan={mixedPlan} />

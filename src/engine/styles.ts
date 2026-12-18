@@ -461,6 +461,8 @@ export interface BlendedStyle {
   readonly weights: readonly (readonly [StyleId, number])[];
   readonly label: string;
   readonly bpm: number;
+  /** Tempo range the mood may move within: the styles' minima and maxima, averaged. */
+  readonly bpmRange: { readonly min: number; readonly max: number };
   readonly modes: Readonly<Record<ModeName, number>>;
   readonly pentatonic: number;
   readonly swing: number;
@@ -556,6 +558,7 @@ export function blendStyles(mix: StyleMix): BlendedStyle {
     weights,
     label: weights.map(([id]) => styleProfiles[id].label).join(" + "),
     bpm: Math.round(average(weights, (profile) => profile.bpm.typical)),
+    bpmRange: { min: average(weights, (profile) => profile.bpm.min), max: average(weights, (profile) => profile.bpm.max) },
     modes,
     pentatonic: numeric("pentatonic"),
     swing: numeric("swing"),

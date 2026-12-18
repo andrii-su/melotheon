@@ -132,6 +132,18 @@ time; nobody has listened to the output yet.
 1. **Prompt:** describe the music ("calm dreamy ambient that slowly builds,
    then energetic house", "сумний лоуфай з трохи джазу, без барабанів").
    Interpreting fills the controls below and lists the recognised terms.
+2. **Genre map:** Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
+   Cinematic, Drum & Bass, Heavy Metal, Thrash and Doom are stars on a map
+   (left to right: slower to faster; bottom to top: calmer to more energetic),
+   coloured by family. Tap a spot to hold the mix of the nearest stars, or
+   draw a path: the piece travels along it from start to end, and a dot
+   follows playback with the mix it is playing ("Lo-fi 60% · House 40%").
+   Drag a point to move it; Undo and Clear path undo edits. Keyboard: arrows
+   move the cursor, Enter adds a point, Tab reaches points (arrows move,
+   Delete removes). "Exact mix" lists each point's mix. The metal styles play palm-muted power-chord riffs
+   on distorted guitar over an acoustic kit (prompts: "heavy metal", "thrash
+   metal", "doom metal", "метал", "треш", "дум метал"; angry prompts without a
+   style default to Heavy Metal).
 2. **Style mix:** weights for Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
    Cinematic, Drum & Bass, Heavy Metal, Thrash, Doom, Hip hop (boom bap),
    Trap, Drill, Pop, Deathcore, Phonk, Funk and Reggaeton; optionally

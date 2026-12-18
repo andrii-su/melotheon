@@ -11,6 +11,7 @@ import type { MusicIntent } from "../engine/prompt";
 import { flowAt, flowEmotion, flowMix, flowShape, flowTonic } from "../engine/flow";
 import type { MixerOverrides, Strip } from "../engine/effects";
 import { createRng } from "../engine/random";
+import { genreLayout, mixAtPoint, pathKeyframes, pathTimeline, type MapKeyframe } from "../engine/genre-map";
 import { normalizeMix, type Role, type StyleMix, type StyleTimeline } from "../engine/styles";
 
 /** Everything the studio UI edits. */
@@ -19,6 +20,11 @@ export interface StudioSettings {
   readonly startMix: StyleMix;
   /** Mix at the end of the piece, or null to keep `startMix` throughout. */
   readonly endMix: StyleMix | null;
+  /**
+   * A path drawn on the genre map, which then drives the styles (start and end
+   * mixes mirror its ends); null when the mixes came from a prompt or the flow.
+   */
+  readonly stylePath: readonly MapKeyframe[] | null;
   readonly startEmotion: Emotion;
   readonly endEmotion: Emotion;
   readonly shape: JourneyShape;
@@ -39,11 +45,14 @@ export interface StudioSettings {
   readonly mixer: MixerOverrides;
 }
 
-/** Initial studio settings. */
+const defaultPath = pathKeyframes([genreLayout().lofi, genreLayout().house]);
+
+/** Initial studio settings: a path from lo-fi to house. */
 export const defaultStudioSettings: StudioSettings = {
   prompt: "",
-  startMix: { lofi: 1, ambient: 0.5 },
-  endMix: { house: 1, lofi: 0.4 },
+  startMix: mixAtPoint(defaultPath[0]),
+  endMix: mixAtPoint(defaultPath[defaultPath.length - 1]),
+  stylePath: defaultPath,
   startEmotion: emotionPresets.calm,
   endEmotion: emotionPresets.energetic,
   shape: "arc",
@@ -75,8 +84,25 @@ export function hasStyles(mix: StyleMix | null): mix is StyleMix {
   return mix !== null && Object.values(mix).some((weight) => (weight ?? 0) > 0);
 }
 
-/** The style timeline the settings describe. */
+/**
+ * Set the genre-map path (null clears it), mirroring its first and last
+ * points in the start and end mixes so the endless flow continues from where
+ * the path ended. A single point holds one mix throughout.
+ */
+export function withStylePath(settings: StudioSettings, path: readonly MapKeyframe[] | null): StudioSettings {
+  if (path === null || path.length === 0) return { ...settings, stylePath: null };
+  const layout = genreLayout();
+  return {
+    ...settings,
+    stylePath: path,
+    startMix: mixAtPoint(path[0], layout),
+    endMix: path.length > 1 ? mixAtPoint(path[path.length - 1], layout) : null,
+  };
+}
+
+/** The style timeline the settings describe: the drawn path, or start and end mixes. */
 export function styleTimeline(settings: StudioSettings): StyleTimeline {
+  if (settings.stylePath !== null && settings.stylePath.length > 0) return pathTimeline(settings.stylePath);
   if (!hasStyles(settings.endMix)) return [{ at: 0, mix: settings.startMix }];
   return [{ at: 0, mix: settings.startMix }, { at: 1, mix: settings.endMix }];
 }
@@ -126,6 +152,7 @@ export function applyIntent(settings: StudioSettings, intent: MusicIntent): Stud
     ...settings,
     startMix: Object.fromEntries(normalizeMix(intent.styles[0].mix)) as StyleMix,
     endMix: endMix ? Object.fromEntries(normalizeMix(endMix)) as StyleMix : null,
+    stylePath: null,
     startEmotion: first,
     endEmotion: last,
     shape: guessShape(intent.emotion),
@@ -168,6 +195,7 @@ export function evolveSettings(settings: StudioSettings, cycle: number, endTonic
     promptCurve: null,
     startMix,
     endMix: flowMix(rng.fork("styles"), startMix, point),
+    stylePath: null,
     tonic: flowTonic(rng.fork("key"), endTonic, point),
   };
 }

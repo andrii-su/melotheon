@@ -86,6 +86,18 @@ and per-decision forks, so equal requests give equal plans.
 - `emotion`: five-axis spectrum (valence, arousal, tension, brightness,
   density), keyframed curves and journeys, mapping to musical parameters.
 - `styles`: genre profiles, weighted blending, crossfading style timelines.
+- `genre-map`: the 2D genre map behind the UI. Stars sit at x = typical tempo
+  and y = energy (0.4 × drum level + 0.35 × heaviness of the instruments +
+  0.25 × density, min–max normalised), pushed apart deterministically.
+  `mixAtPoint` mixes the three nearest stars by inverse distance (a point on
+  a star is 100% that star); `simplifyPath` reduces a drawn stroke to at most
+  16 keyframes (Ramer–Douglas–Peucker, endpoints kept) and `pathTimeline`
+  turns them into a style timeline, each segment's share of the piece equal
+  to its share of the path's length; it adds samples between keyframes (up
+  to 16) so the music passes through the stars the path crosses, matching
+  the playback dot. `StudioSettings.stylePath` holds the
+  drawn path; prompts and endless evolution clear it. The mood's tempo is
+  clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`).
   Optional profile fields add rhythm the sixteen-step patterns cannot hold:
   `hatRolls` (off-beat hats become 2–4 hit rolls, carried as `roll` on note
   events and written `[80 80 80]@1` in mini-notation), `sectionDrums`
