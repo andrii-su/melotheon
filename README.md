@@ -144,6 +144,18 @@ time; nobody has listened to the output yet.
    on distorted guitar over an acoustic kit (prompts: "heavy metal", "thrash
    metal", "doom metal", "метал", "треш", "дум метал"; angry prompts without a
    style default to Heavy Metal).
+2. **Style mix:** weights for Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
+   Cinematic, Drum & Bass, Heavy Metal, Thrash, Doom, Hip hop (boom bap),
+   Trap, Drill, Pop, Deathcore, Phonk, Funk and Reggaeton; optionally
+   crossfade to a different end mix. The metal styles play palm-muted
+   power-chord riffs on distorted guitar over an acoustic kit (prompts: "heavy
+   metal", "thrash metal", "doom metal", "метал", "треш", "дум метал"; angry
+   prompts without a style default to Heavy Metal). Deathcore is tuned lower,
+   with blast beats in drops and half-time breakdowns. Trap, drill and phonk
+   roll their hi-hats and slide their 808 bass; phonk adds a cowbell line,
+   funk a clavinet and syncopated bass, reggaeton the dembow rhythm. Hip hop
+   and rap are instrumental beats (prompts: "rap", "реп", "хіп хоп", "trap",
+   "трап", "drill", "дріл", "поп", "дезкор", "фонк", "фанк", "регетон").
 3. **Emotion spectrum:** drag the start (S) and end (E) points on the
    valence/arousal pad, adjust tension, brightness and density, and choose
    the journey (hold, glide, rise to a climax, swing, go and come back).
@@ -169,8 +181,8 @@ the last bar, and the next cycle follows. The arrangement loops at the end, unle
 continuation that starts where the emotional journey ended and the previous
 cycle's key. Cycles are grouped into chapters of four with an arc (rising,
 building, peak, settling) that steers energy, tension and density; each new
-chapter moves the style mix to a related genre (lo-fi → jazz or house, house
-→ techno or synthwave, metal → thrash or doom …) and may change key by a
+chapter moves the style mix to a related genre (lo-fi → jazz, house or hip hop,
+trap → drill or phonk, metal → thrash, doom or deathcore …) and may change key by a
 fourth or fifth, while cycles inside a chapter only add a touch of colour.
 The next arrangement is composed shortly before the current one ends and
 starts exactly on its last bar line, without stopping the audio.

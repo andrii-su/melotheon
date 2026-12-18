@@ -52,6 +52,16 @@ describe("MusicPlan v2", () => {
     expect(MusicPlanSchema.safeParse({ ...plan, tracks: [{ ...plan.tracks[0], bars: [overlong, bar] }] }).success).toBe(false);
   });
 
+  it("accepts rolls of 2-4 hits and integer glides up to an octave", () => {
+    const withEvent = (event: object) => ({ ...plan, tracks: [{ ...plan.tracks[0], bars: [{ ...bar, events: [event] }, bar] }] });
+    const base = { step: 0, length: 1, pitches: [80], velocity: 1 };
+    expect(MusicPlanSchema.safeParse(withEvent({ ...base, roll: 3 })).success).toBe(true);
+    expect(MusicPlanSchema.safeParse(withEvent({ ...base, glide: -12 })).success).toBe(true);
+    expect(MusicPlanSchema.safeParse(withEvent({ ...base, roll: 5 })).success).toBe(false);
+    expect(MusicPlanSchema.safeParse(withEvent({ ...base, glide: 13 })).success).toBe(false);
+    expect(MusicPlanSchema.safeParse(withEvent({ ...base, glide: 1.5 })).success).toBe(false);
+  });
+
   it("requires tracks, timeline and sections to match the bar count", () => {
     expect(MusicPlanSchema.safeParse({ ...plan, bars: 3 }).success).toBe(false);
     expect(MusicPlanSchema.safeParse({ ...plan, sections: [{ kind: "drop", startBar: 0, bars: 1 }] }).success).toBe(false);

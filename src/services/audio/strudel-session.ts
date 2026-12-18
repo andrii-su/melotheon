@@ -1,5 +1,5 @@
 import {
-  initStrudel, initAudio, setAudioContext, note, s, stack, cat, hush, signal, getSuperdoughAudioController, type Pattern,
+  initStrudel, initAudio, note, s, stack, cat, hush, signal, getSuperdoughAudioController, type Pattern,
 } from "@strudel/web";
 import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan, StrudelSession } from "./strudel-audio-engine";
@@ -20,6 +20,8 @@ const SIMPLIFY_DELAY_MS = 1000;
 /** How early, and how often, to watch the scheduler for the tick before a tempo change. */
 const TEMPO_WATCH_LEAD_MS = 600;
 const TEMPO_POLL_MS = 15;
+/** How long an 808 glide takes to reach its note. */
+const GLIDE_SECONDS = 0.12;
 
 /** The bar's low-pass cutoff, shaped live by the role's effect preset. */
 function cutoffPattern(track: CompiledTrackV2, cutoff: number): Pattern {
@@ -43,7 +45,11 @@ function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Patt
     const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff)));
     return cat(...bars).n(sound.variant).gain(track.gain * sound.gain);
   }
-  const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff)));
+  const bars = track.bars.map((bar) => {
+    const pattern = note(bar.notes).velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff));
+    // A pitch envelope that starts `glide` semitones away and settles on the note (psustain 0 anchors it there).
+    return bar.glide === undefined ? pattern : pattern.penv(bar.glide).pattack(0.001).pdecay(GLIDE_SECONDS).psustain(0);
+  });
   if (sound) {
     // Recorded instruments carry their own decay; keep only the attack and release shaping.
     return cat(...bars).s(sound.name).n(sound.variant).gain(track.gain * sound.gain).attack(attack).release(release);
@@ -86,7 +92,8 @@ export function createStrudelSession(): Promise<StrudelSession> {
   const context = new AudioContext();
   // Explicit resume also handles keyboard activation, unlike Strudel's mousedown hook.
   const resumed = context.resume();
-  setAudioContext(context);
+  // initStrudel hands the context to superdough. Setting it here as well makes
+  // superdough 1.4 close it as the "previous" context on the second call.
   sharedSession = (async () => {
     const [repl] = await Promise.all([initStrudel({ audioContext: context }), resumed]);
     await initAudio();

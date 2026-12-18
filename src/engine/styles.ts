@@ -10,6 +10,7 @@
 import { z } from "zod";
 import type { EffectPresetId } from "./effects";
 import type { SoundId } from "./instruments";
+import { sectionKinds, type SectionKind } from "./form";
 import { parsePattern } from "./rhythm";
 import { modesByBrightness, type ModeName } from "./theory";
 
@@ -41,10 +42,26 @@ export interface Timbre {
   readonly brightness: number;
 }
 
-/** How the bass line moves. */
-export type BassStyle = "root" | "octave" | "walking" | "pulse" | "offbeat";
+/**
+ * How the bass line moves. "slide" is an 808: notes on the kick, sliding up an
+ * octave and back; "funk" is short syncopated notes with octave pops.
+ */
+export type BassStyle = "root" | "octave" | "walking" | "pulse" | "offbeat" | "slide" | "funk";
 /** How chords are played; "power" is a palm-muted riff of root–fifth–octave power chords. */
 export type ChordStyle = "sustain" | "stab" | "offbeat" | "arp" | "power";
+
+/** Subdivisions a hi-hat roll may use: 32nds (2), sixteenth triplets (3) or 64ths (4). */
+export type RollDivision = 2 | 3 | 4;
+
+/** How often off-beat hats become rolls, and how they subdivide. */
+export interface HatRolls {
+  /** 0–1: chance per off-beat hat at full drum intensity. */
+  readonly chance: number;
+  readonly divisions: readonly RollDivision[];
+}
+
+/** Drum patterns that replace the base pattern in one kind of section (e.g. a breakdown). */
+export type SectionDrums = Partial<Record<SectionKind, Partial<Record<DrumRole, string>>>>;
 
 /** A genre's musical tendencies. Pattern strings use the `x`/`o`/`.` notation of `parsePattern`. */
 export interface StyleProfile {
@@ -80,6 +97,12 @@ export interface StyleProfile {
   readonly levels?: Partial<Record<Role, number>>;
   readonly bassStyle: BassStyle;
   readonly chordStyle: ChordStyle;
+  /** Hi-hat rolls (trap, drill, phonk); none when absent. */
+  readonly hatRolls?: HatRolls;
+  /** Per-section drum patterns, e.g. blast beats in drops; other sections use `drums`. */
+  readonly sectionDrums?: SectionDrums;
+  /** Semitones (−12–0) to lower bass and power chords, e.g. deathcore's low tuning. */
+  readonly tuning?: number;
   /** Default effect per role (the dominant style's apply); roles without one play dry. */
   readonly effects?: Partial<Record<Role, { readonly preset: EffectPresetId; readonly amount: number }>>;
 }
@@ -102,7 +125,10 @@ const baseTimbres: Readonly<Record<Role, Timbre>> = {
 const timbres = (overrides: Partial<Record<Role, Timbre>>): Readonly<Record<Role, Timbre>> => ({ ...baseTimbres, ...overrides });
 
 /** Identifiers of the built-in styles. */
-export const styleIds = ["ambient", "lofi", "house", "techno", "synthwave", "jazz", "cinematic", "dnb", "metal", "thrash", "doom"] as const;
+export const styleIds = [
+  "ambient", "lofi", "house", "techno", "synthwave", "jazz", "cinematic", "dnb", "metal", "thrash", "doom",
+  "hiphop", "trap", "drill", "pop", "deathcore", "phonk", "funk", "reggaeton",
+] as const;
 /** A built-in style identifier. */
 export type StyleId = typeof styleIds[number];
 
@@ -268,6 +294,144 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     levels: { chords: 2.8, pad: 2, bass: 1.3 },
     bassStyle: "root", chordStyle: "power",
   },
+  hiphop: {
+    id: "hiphop", label: "Hip hop", bpm: { min: 84, typical: 90, max: 98 },
+    modes: { dorian: 2, aeolian: 1.5, mixolydian: 0.5 }, pentatonic: 0.6, swing: 0.5,
+    // Boom bap: kick on one and the "and" of two, hard backbeat, straight eighths.
+    drums: { kick: "x......x..x.....", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x." },
+    progressions: [[0, 0, 3, 3], [0, 6, 5, 6], [0, 2, 3, 2]], harmonicRhythm: 0.5, extensions: 0.7,
+    density: 0.45, syncopation: 0.45, stepwise: 0.6,
+    roles: { kick: 1, snare: 1, hat: 0.9, bass: 1, pad: 0.3, chords: 1, arp: 0.1, lead: 0.5 },
+    timbres: timbres({ chords: tone("triangle", 0.01, 0.4, 0.4, 0.3, 0.55), bass: tone("sine", 0.005, 0.3, 0.6, 0.1, 0.35) }),
+    sounds: {
+      kick: "AkaiMPC60_bd", snare: "AkaiMPC60_sd", hat: "AkaiMPC60_hh", bass: "gm_acoustic_bass",
+      pad: "gm_string_ensemble_1", chords: "piano", lead: "sax",
+    },
+    bassStyle: "root", chordStyle: "stab",
+  },
+  trap: {
+    id: "trap", label: "Trap", bpm: { min: 130, typical: 140, max: 150 },
+    modes: { aeolian: 2, harmonicMinor: 1.2, phrygian: 1 }, pentatonic: 0.4, swing: 0,
+    // Half-time: one snare per bar on beat three, sparse kicks the 808 follows, sixteenth hats that roll.
+    drums: { kick: "x.....x...x.....", snare: "........x.......", hat: "xoxoxoxoxoxoxoxo" },
+    progressions: [[0, 5], [0, 0, 5, 4], [0, 3, 5, 5]], harmonicRhythm: 0.5, extensions: 0.2,
+    density: 0.5, syncopation: 0.5, stepwise: 0.6,
+    roles: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0.6, chords: 0.4, arp: 0.5, lead: 0.8 },
+    // The 808 is a long low sine: no sample, so the glide bends the oscillator itself.
+    timbres: timbres({ bass: tone("sine", 0.002, 0.8, 0.7, 0.3, 0.3), lead: tone("sine", 0.005, 0.4, 0.3, 0.4, 0.9) }),
+    sounds: {
+      kick: "RolandTR808_bd", snare: "RolandTR808_sd", hat: "RolandTR808_hh",
+      pad: "gm_pad_halo", chords: "piano", arp: "gm_music_box", lead: "gm_music_box",
+    },
+    levels: { bass: 1.3 },
+    bassStyle: "slide", chordStyle: "sustain",
+    hatRolls: { chance: 0.35, divisions: [2, 3, 4] },
+  },
+  drill: {
+    id: "drill", label: "Drill", bpm: { min: 138, typical: 142, max: 146 },
+    modes: { harmonicMinor: 2, phrygian: 1.5, aeolian: 1 }, pentatonic: 0.2, swing: 0,
+    // Off-grid kicks, the late second snare, and hats in triplet-feel groups.
+    drums: { kick: "x......x..x...x.", snare: "........x..x....", hat: "x..x..x.x..x..x." },
+    progressions: [[0, 1], [0, 5, 1, 0], [0, 6, 5, 1]], harmonicRhythm: 0.5, extensions: 0.1,
+    density: 0.5, syncopation: 0.6, stepwise: 0.55,
+    roles: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0.7, chords: 0.6, arp: 0.2, lead: 0.7 },
+    timbres: timbres({ bass: tone("sine", 0.002, 0.7, 0.7, 0.25, 0.3), pad: tone("sawtooth", 0.4, 0.5, 0.8, 1, 0.45) }),
+    sounds: {
+      kick: "RolandTR808_bd", snare: "RolandTR808_sd", hat: "RolandTR808_hh",
+      pad: "gm_string_ensemble_1", chords: "piano", lead: "piano", arp: "gm_music_box",
+    },
+    levels: { bass: 1.3 },
+    bassStyle: "slide", chordStyle: "sustain",
+    hatRolls: { chance: 0.25, divisions: [3] },
+  },
+  pop: {
+    id: "pop", label: "Pop", bpm: { min: 100, typical: 116, max: 128 },
+    modes: { ionian: 2, mixolydian: 0.8, aeolian: 0.8 }, pentatonic: 0.5, swing: 0,
+    drums: { kick: "x.....x.x.......", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x." },
+    // I–V–vi–IV and its rotations.
+    progressions: [[0, 4, 5, 3], [5, 3, 0, 4], [0, 5, 3, 4], [3, 4, 0, 0]], harmonicRhythm: 1, extensions: 0.25,
+    density: 0.55, syncopation: 0.35, stepwise: 0.7,
+    roles: { kick: 1, snare: 1, hat: 0.9, bass: 1, pad: 0.6, chords: 1, arp: 0.5, lead: 1 },
+    timbres: timbres({ lead: tone("triangle", 0.01, 0.2, 0.7, 0.3, 0.9), chords: tone("triangle", 0.005, 0.3, 0.4, 0.3, 0.8) }),
+    sounds: {
+      kick: "AkaiXR10_bd", snare: "AkaiXR10_sd", hat: "AkaiXR10_hh", bass: "gm_electric_bass_finger",
+      pad: "gm_synth_strings_1", chords: "piano", arp: "gm_electric_guitar_clean", lead: "gm_flute",
+    },
+    bassStyle: "root", chordStyle: "stab",
+  },
+  deathcore: {
+    id: "deathcore", label: "Deathcore", bpm: { min: 110, typical: 130, max: 150 },
+    modes: { phrygian: 2, locrian: 1, harmonicMinor: 1 }, pentatonic: 0.2, swing: 0,
+    drums: { kick: "xoxoxoxoxoxoxoxo", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x." },
+    sectionDrums: {
+      // Blast beat: kick and snare trading sixteenths.
+      drop: { kick: "x.x.x.x.x.x.x.x.", snare: ".x.x.x.x.x.x.x.x", hat: "x.x.x.x.x.x.x.x." },
+      // Half-time breakdown.
+      break: { kick: "x..x..x.....x...", snare: "........x.......", hat: "x...x...x...x..." },
+    },
+    // Phrygian ♭II and tritone moves around a pedal root.
+    progressions: [[0, 1, 0, 4], [0, 0, 6, 1], [0, 4, 3, 1]], harmonicRhythm: 1, extensions: 0,
+    density: 0.8, syncopation: 0.5, stepwise: 0.4,
+    roles: { kick: 1, snare: 1, hat: 0.9, bass: 1, pad: 0.4, chords: 1, arp: 0.1, lead: 0.3 },
+    timbres: timbres({
+      chords: tone("sawtooth", 0.002, 0.12, 0.5, 0.05, 0.4), lead: tone("sawtooth", 0.01, 0.2, 0.8, 0.3, 0.6),
+      bass: tone("sawtooth", 0.002, 0.15, 0.6, 0.05, 0.25),
+    }),
+    sounds: {
+      kick: "bassdrum1", snare: "AkaiXR10_sd", hat: "RolandTR909_hh", bass: "gm_electric_bass_pick",
+      pad: "gm_choir_aahs", chords: "gm_distortion_guitar", arp: "gm_distortion_guitar", lead: "gm_distortion_guitar",
+    },
+    levels: { chords: 2.6, pad: 1.5, bass: 1.2 },
+    bassStyle: "pulse", chordStyle: "power",
+    tuning: -7,
+  },
+  phonk: {
+    id: "phonk", label: "Phonk", bpm: { min: 130, typical: 140, max: 160 },
+    modes: { phrygian: 2, aeolian: 1, harmonicMinor: 0.8 }, pentatonic: 0.5, swing: 0.1,
+    drums: { kick: "x.....x.x.......", snare: "....x.......x...", hat: "x.x.x.x.xoxoxoxo" },
+    progressions: [[0, 1, 0, 0], [0, 5, 1, 0], [0, 0, 1, 6]], harmonicRhythm: 1, extensions: 0,
+    density: 0.6, syncopation: 0.45, stepwise: 0.5,
+    // The arp is the cowbell line phonk is known for.
+    roles: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0.3, chords: 0.3, arp: 1, lead: 0.3 },
+    timbres: timbres({ bass: tone("sine", 0.002, 0.6, 0.7, 0.2, 0.35), arp: tone("square", 0.001, 0.15, 0.1, 0.1, 1.2) }),
+    sounds: {
+      kick: "RolandTR808_bd", snare: "RolandTR808_sd", hat: "RolandTR808_hh",
+      pad: "gm_pad_warm", chords: "gm_epiano1", arp: "gm_agogo", lead: "gm_overdriven_guitar",
+    },
+    levels: { bass: 1.3, arp: 1.2 },
+    bassStyle: "slide", chordStyle: "sustain",
+    hatRolls: { chance: 0.2, divisions: [2] },
+  },
+  funk: {
+    id: "funk", label: "Funk", bpm: { min: 96, typical: 108, max: 118 },
+    modes: { mixolydian: 2, dorian: 2, aeolian: 0.5 }, pentatonic: 0.6, swing: 0.2,
+    drums: { kick: "x..x..x...x..x..", snare: "....x..o.o..x..o", hat: "xoxoxoxoxoxoxoxo" },
+    // One-chord vamps and I–IV grooves.
+    progressions: [[0, 0, 3, 0], [0, 3, 0, 3], [0, 0, 0, 6]], harmonicRhythm: 1, extensions: 0.7,
+    density: 0.65, syncopation: 0.7, stepwise: 0.5,
+    roles: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0.2, chords: 1, arp: 0.2, lead: 0.7 },
+    timbres: timbres({ chords: tone("square", 0.002, 0.12, 0.1, 0.05, 0.9), bass: tone("sawtooth", 0.003, 0.15, 0.4, 0.05, 0.35) }),
+    sounds: {
+      kick: "AkaiMPC60_bd", snare: "AkaiMPC60_sd", hat: "AkaiMPC60_hh", bass: "gm_electric_bass_finger",
+      pad: "gm_brass_section", chords: "gm_clavinet", arp: "gm_electric_guitar_muted", lead: "gm_alto_sax",
+    },
+    bassStyle: "funk", chordStyle: "stab",
+  },
+  reggaeton: {
+    id: "reggaeton", label: "Reggaeton", bpm: { min: 88, typical: 95, max: 100 },
+    modes: { aeolian: 2, dorian: 1, harmonicMinor: 0.5 }, pentatonic: 0.4, swing: 0,
+    // Dembow: four-on-the-floor kick, snare on the "a" of one and the "and" of two in each half.
+    drums: { kick: "x...x...x...x...", snare: "...x..x....x..x.", hat: "x.x.x.x.x.x.x.x." },
+    progressions: [[0, 5, 2, 6], [0, 3, 6, 5], [0, 6, 5, 6]], harmonicRhythm: 1, extensions: 0.2,
+    density: 0.55, syncopation: 0.55, stepwise: 0.6,
+    roles: { kick: 1, snare: 1, hat: 0.8, bass: 1, pad: 0.4, chords: 0.9, arp: 0.4, lead: 0.7 },
+    timbres: timbres({ bass: tone("sine", 0.003, 0.4, 0.6, 0.1, 0.35), chords: tone("triangle", 0.003, 0.2, 0.2, 0.15, 0.8) }),
+    sounds: {
+      kick: "RolandTR808_bd", snare: "RolandTR808_sd", hat: "RolandTR808_hh",
+      pad: "gm_pad_warm", chords: "gm_acoustic_guitar_nylon", arp: "gm_vibraphone", lead: "gm_flute",
+    },
+    bassStyle: "root", chordStyle: "offbeat",
+  },
 };
 
 /** Validates a style mix: non-negative weights for known styles, at least one positive. */
@@ -304,6 +468,12 @@ export interface BlendedStyle {
   readonly swing: number;
   /** Per-step importance (0–1) per drum role, averaged across styles. */
   readonly drums: Readonly<Record<DrumRole, readonly number[]>>;
+  /** Like `drums`, per section kind: each style contributes its section pattern or, without one, its base pattern. */
+  readonly sectionDrums: Readonly<Record<SectionKind, Readonly<Record<DrumRole, readonly number[]>>>>;
+  /** Roll chance averaged across styles; divisions from the heaviest style that rolls. */
+  readonly hatRolls: HatRolls;
+  /** Semitones to lower bass and power chords, averaged and rounded. */
+  readonly tuning: number;
   /** Progression templates with the weight of the style they came from. */
   readonly progressions: readonly (readonly [readonly number[], number])[];
   readonly harmonicRhythm: 0.5 | 1 | 2;
@@ -325,14 +495,29 @@ function average(weights: readonly (readonly [StyleId, number])[], value: (profi
   return weights.reduce((sum, [id, weight]) => sum + weight * value(styleProfiles[id]), 0);
 }
 
-function blendDrum(weights: readonly (readonly [StyleId, number])[], role: DrumRole): number[] {
+function blendDrum(weights: readonly (readonly [StyleId, number])[], role: DrumRole, kind?: SectionKind): number[] {
   const result = new Array<number>(16).fill(0);
   for (const [id, weight] of weights) {
-    const pattern = styleProfiles[id].drums[role];
+    const profile = styleProfiles[id];
+    const section = kind === undefined ? undefined : profile.sectionDrums?.[kind];
+    const pattern = section !== undefined && role in section ? section[role] ?? null : profile.drums[role];
     if (pattern === null) continue;
     parsePattern(pattern).forEach((value, step) => { result[step] += weight * value; });
   }
   return result;
+}
+
+function blendDrums(weights: readonly (readonly [StyleId, number])[], kind?: SectionKind): Record<DrumRole, number[]> {
+  return { kick: blendDrum(weights, "kick", kind), snare: blendDrum(weights, "snare", kind), hat: blendDrum(weights, "hat", kind) };
+}
+
+function blendRolls(weights: readonly (readonly [StyleId, number])[]): HatRolls {
+  const rolling = weights.filter(([id]) => styleProfiles[id].hatRolls !== undefined);
+  const heaviest = rolling.reduce<readonly [StyleId, number] | undefined>((best, entry) => best === undefined || entry[1] > best[1] ? entry : best, undefined);
+  return {
+    chance: average(weights, (profile) => profile.hatRolls?.chance ?? 0),
+    divisions: heaviest === undefined ? [] : styleProfiles[heaviest[0]].hatRolls?.divisions ?? [],
+  };
 }
 
 function blendTimbre(weights: readonly (readonly [StyleId, number])[], role: Role): Timbre {
@@ -377,7 +562,10 @@ export function blendStyles(mix: StyleMix): BlendedStyle {
     modes,
     pentatonic: numeric("pentatonic"),
     swing: numeric("swing"),
-    drums: { kick: blendDrum(weights, "kick"), snare: blendDrum(weights, "snare"), hat: blendDrum(weights, "hat") },
+    drums: blendDrums(weights),
+    sectionDrums: Object.fromEntries(sectionKinds.map((kind) => [kind, blendDrums(weights, kind)])) as Record<SectionKind, Record<DrumRole, number[]>>,
+    hatRolls: blendRolls(weights),
+    tuning: Math.round(average(weights, (profile) => profile.tuning ?? 0)),
     progressions: weights.flatMap(([id, weight]) => styleProfiles[id].progressions.map((template): [readonly number[], number] => [template, weight])),
     harmonicRhythm: dominant.harmonicRhythm,
     extensions: numeric("extensions"),

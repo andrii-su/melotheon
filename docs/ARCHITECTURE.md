@@ -98,6 +98,17 @@ and per-decision forks, so equal requests give equal plans.
   the playback dot. `StudioSettings.stylePath` holds the
   drawn path; prompts and endless evolution clear it. The mood's tempo is
   clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`).
+  Optional profile fields add rhythm the sixteen-step patterns cannot hold:
+  `hatRolls` (off-beat hats become 2–4 hit rolls, carried as `roll` on note
+  events and written `[80 80 80]@1` in mini-notation), `sectionDrums`
+  (patterns per section kind, e.g. deathcore blasts in drops; styles without
+  one contribute their base pattern to the blend), `tuning` (lowers bass and
+  power chords) and the `slide` (808: on the kick, every third note slides an
+  octave up and back via `glide`, rendered as a superdough pitch envelope)
+  and `funk` bass styles. A style without these fields draws no extra
+  randomness, so the older styles compose the same plans as before. A sound
+  may declare `maxPitch` (its soundfont's top zone); the renderer folds
+  higher notes down by octaves so the sample still loads.
 - `form`: sections and their energy/tension arc. Breaks last two or four
   bars; every phrase keeps a rhythm role and a second instrument
   (`activeRoles` in `arrange`), and a break ends with a snare fill while
