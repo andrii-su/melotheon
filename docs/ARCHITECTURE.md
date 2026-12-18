@@ -36,15 +36,25 @@ bars on a sixteen-step grid, contiguous `sections` (intro/build/drop/break/
 outro), up to 16 role tracks (kick, snare, hat, bass, pad, chords, arp, lead),
 and a per-bar `timeline` for the UI (chord, style, mode, energy, tension,
 valence, arousal, applied motif mutations). Each track has a timbre (built-in
-waveform or noise plus ADSR) and one bar entry per bar: sorted,
+waveform or noise plus ADSR, and optionally a sampled `sound` from
+`src/engine/instruments.ts`, with the waveform as fallback) and one bar entry
+per bar: sorted,
 non-overlapping note events (`step`, `length`, `pitches`, `velocity`), a
 level and a low-pass cutoff.
 
 The renderer (`src/services/audio/strudel-patterns.ts`) encodes each bar as
-mini-notation (`[60@4 ~@4 [60,64,67]@8]`) and wraps a track's bars in `<…>`,
+mini-notation (`[60@4 ~@4 [60,64,67]@8]`) and joins a track's bars with `cat()`,
 so Strudel plays one bar per cycle (cps = BPM / 240). Velocity and cutoff use
-patterns with the same structure; swing uses `swingBy`. Only numbers are
-emitted, never code from the plan.
+patterns with the same structure; swing uses `swingBy`. Only numbers and
+catalogue sound ids are emitted, never code from the plan.
+
+Sampled sounds (`strudel-sounds.ts`) are loaded before a plan starts or is
+queued: the sample maps are registered once, then every pitch a track plays is
+fetched and decoded, each sound bounded by a 10 s timeout. A track whose sound
+is not ready plays its synth waveform. Pitched sounds play notes with only the
+attack and release of the timbre envelope; drum sounds are one-shots without a
+note (`s("[bassdrum1@1 ~@3 …]")`). Catalogue gains match each sound's loudness
+to the synth it replaces.
 
 ## Generative engine (`src/engine/`)
 
@@ -58,6 +68,19 @@ and per-decision forks, so equal requests give equal plans.
   density), keyframed curves and journeys, mapping to musical parameters.
 - `styles`: genre profiles, weighted blending, crossfading style timelines.
 - `form`: sections and their energy/tension arc.
+- `harmonic-plan`: harmony across the piece. A section's chords develop
+  phrase by phrase (A, A′, B, A″ …: varied returns of the section's theme
+  plus new contrast phrases), recurring sections vary their earlier theme
+  further, builds speed up their harmony in the last phrase, and pieces of
+  32+ bars modulate at builds, drops or breaks (one change per 32 bars; 48+
+  bars often lift the last drop by a whole step; the outro returns home).
+  Each timeline bar records its key.
+- `flow`: the long arc of endless mode. Cycles form chapters of four
+  (rising, building, peak, settling); `flowEmotion` steers the next cycle's
+  emotion toward the phase energy, `flowMix` decays the style mix and, at a
+  new chapter, adds a neighbour from a genre graph, and `flowTonic` changes
+  key only at chapter starts. `evolveSettings` in `domain/studio` combines
+  them, starting from the key the previous cycle ended in.
 - `parts`, `arrange`: `compose(CompositionRequest)` → validated MusicPlan v2.
   Per bar: emotion curve × section arc → parameters; per section: mode,
   progression (recurring sections vary theirs) and an evolving motif; per

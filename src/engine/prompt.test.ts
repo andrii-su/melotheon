@@ -112,3 +112,23 @@ describe("parsePrompt", () => {
     expect(parsePrompt("calm but not sad").intent.emotion[0].emotion).toEqual(emotionPresets.calm);
   });
 });
+
+describe("metal styles", () => {
+  const mix = (prompt: string) => parsePrompt(prompt).intent.styles[0].mix;
+
+  it("reads a subgenre phrase as that subgenre, not plus heavy metal", () => {
+    expect(mix("slow doom metal")).toEqual({ doom: 1 });
+    expect(mix("thrash metal at 200 bpm")).toEqual({ thrash: 1 });
+    expect(mix("heavy metal with a touch of doom")).toEqual({ metal: 1, doom: 0.35 });
+  });
+
+  it("recognises Ukrainian metal words without catching ordinary ones", () => {
+    expect(mix("важкий дум метал")).toEqual({ doom: 1 });
+    expect(mix("треш")).toEqual({ thrash: 1 });
+    expect(parsePrompt("моя думка про метал").intent.styles[0].mix).toEqual({ metal: 1 });
+  });
+
+  it("chooses heavy metal for an angry prompt without a style", () => {
+    expect(mix("angry and loud")).toEqual({ metal: 1 });
+  });
+});

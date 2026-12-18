@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePattern } from "./rhythm";
+import { soundIds } from "./instruments";
 import {
   blendStyles, dominantStyle, mixAt, normalizeMix, roles, StyleMixSchema, styleIds, styleProfiles, StyleTimelineSchema,
 } from "./styles";
@@ -67,5 +68,19 @@ describe("style timelines", () => {
     expect(mixAt(timeline, 0.5)).toEqual({ ambient: 0.5, techno: 0.5 });
     expect(mixAt(timeline, 0.25).ambient).toBeGreaterThan(0.75);
     expect(mixAt(timeline, 1)).toEqual({ techno: 1 });
+  });
+});
+
+describe("style sounds", () => {
+  it("takes each role's sampled instrument from the style that features the role most", () => {
+    const blend = blendStyles({ jazz: 0.7, techno: 0.3 });
+    expect(blend.timbres.bass.sound).toBe("gm_acoustic_bass");
+    expect(blendStyles({ techno: 1 }).timbres.lead.sound).toBeUndefined();
+  });
+
+  it("only names sounds from the instrument catalogue", () => {
+    for (const profile of Object.values(styleProfiles)) {
+      for (const sound of Object.values(profile.sounds)) expect(soundIds).toContain(sound);
+    }
   });
 });

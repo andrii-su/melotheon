@@ -11,4 +11,11 @@ export default defineConfig({
     watch: { ignored: ["**/src-tauri/**"] },
   },
   build: { target: ["es2022", "safari15"] },
+  resolve: {
+    // @strudel/web's published bundle inlines its own @strudel/core and
+    // superdough, while @strudel/soundfonts imports the shared packages. Use
+    // web's source entry so both see one sound registry (otherwise soundfonts
+    // register where the player never looks).
+    alias: [{ find: /^@strudel\/web$/, replacement: "@strudel/web/web.mjs" }],
+  },
 });

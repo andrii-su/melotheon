@@ -65,7 +65,7 @@ export function Timeline({ plan, currentBar }: TimelineProps) {
         <dl className="bar-details">
           <div><dt>Bar</dt><dd>{focus + 1}</dd></div>
           <div><dt>Chord</dt><dd>{bar.chord}</dd></div>
-          <div><dt>Mode</dt><dd>{bar.mode}</dd></div>
+          <div><dt>Key</dt><dd>{bar.key ?? bar.mode}</dd></div>
           <div><dt>Style</dt><dd>{bar.style}</dd></div>
           <div><dt>Valence / arousal</dt><dd>{Math.round(bar.valence * 100)} / {Math.round(bar.arousal * 100)}</dd></div>
           <div><dt>Motif</dt><dd>{bar.motif.length > 0 ? bar.motif.join(", ") : "theme"}</dd></div>

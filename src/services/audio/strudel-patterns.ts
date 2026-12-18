@@ -10,6 +10,7 @@
  * audio scheduler. Only numbers are emitted; plan data is never evaluated.
  */
 import type { MusicBar, MusicPlanV2 } from "../../domain/music-plan";
+import { soundInfo, type SoundId, type SoundKind } from "../../engine/instruments";
 
 const STEPS = 16;
 
@@ -41,11 +42,33 @@ export function barVelocities(bar: MusicBar): string {
   return sequence(bar, (event) => String(round(event.velocity * bar.level)), "0");
 }
 
+/**
+ * Mini-notation that triggers a one-shot sample on every event of a bar, with
+ * the same structure as {@link barNotes}: `[bassdrum1@1 ~@3 …]`. Sound ids are
+ * plain identifiers from the instrument catalogue, never user text.
+ */
+export function barHits(bar: MusicBar, sound: SoundId): string {
+  return sequence(bar, () => sound, "~");
+}
+
 /** One bar of a compiled v2 track: mini-notation for notes and velocities, and a cutoff. */
 export interface CompiledBar {
   readonly notes: string;
   readonly velocity: string;
   readonly cutoff: number;
+  /** One-shot triggers for a drum sample (see {@link barHits}); only on tracks with a drum `sound`. */
+  readonly hits?: string;
+}
+
+/** A sampled instrument for a compiled track. */
+export interface CompiledSound {
+  readonly name: SoundId;
+  readonly kind: SoundKind;
+  readonly variant: number;
+  /** Gain multiplier relative to the synth voice. */
+  readonly gain: number;
+  /** Distinct MIDI pitches the track plays, so the session can load them before they are due. */
+  readonly pitches: readonly number[];
 }
 
 /** Compiled data for one v2 track. The session joins its bars with Strudel's `cat`, one bar per cycle. */
@@ -54,17 +77,33 @@ export interface CompiledTrackV2 {
   readonly gain: number;
   readonly envelope: { readonly attack: number; readonly decay: number; readonly sustain: number; readonly release: number };
   readonly bars: readonly CompiledBar[];
+  /** Sampled instrument to prefer; `instrument` is the synth fallback. */
+  readonly sound?: CompiledSound;
+}
+
+function compileSound(name: SoundId, bars: readonly MusicBar[]): CompiledSound {
+  const { kind, variant, gain } = soundInfo(name);
+  const pitches = kind === "drum" ? [] : [...new Set(bars.flatMap((bar) => bar.events.flatMap((event) => event.pitches)))].sort((a, b) => a - b);
+  return { name, kind, variant, gain, pitches };
 }
 
 /** Compile every v2 track into per-bar note, velocity and cutoff data. */
 export function compileTracksV2(plan: MusicPlanV2): CompiledTrackV2[] {
-  return plan.tracks.map((track) => ({
-    instrument: track.timbre.waveform,
-    gain: track.gain,
-    envelope: {
-      attack: track.timbre.attack, decay: track.timbre.decay,
-      sustain: track.timbre.sustain, release: track.timbre.release,
-    },
-    bars: track.bars.map((bar) => ({ notes: barNotes(bar), velocity: barVelocities(bar), cutoff: bar.cutoff })),
-  }));
+  return plan.tracks.map((track) => {
+    const sound = track.timbre.sound === undefined ? undefined : compileSound(track.timbre.sound, track.bars);
+    const drumSound = sound?.kind === "drum" ? sound.name : undefined;
+    return {
+      instrument: track.timbre.waveform,
+      gain: track.gain,
+      envelope: {
+        attack: track.timbre.attack, decay: track.timbre.decay,
+        sustain: track.timbre.sustain, release: track.timbre.release,
+      },
+      bars: track.bars.map((bar) => ({
+        notes: barNotes(bar), velocity: barVelocities(bar), cutoff: bar.cutoff,
+        ...(drumSound === undefined ? {} : { hits: barHits(bar, drumSound) }),
+      })),
+      ...(sound === undefined ? {} : { sound }),
+    };
+  });
 }
