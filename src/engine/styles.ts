@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import type { SoundId } from "./instruments";
+import { sectionKinds, type SectionKind } from "./form";
 import { parsePattern } from "./rhythm";
 import { modesByBrightness, type ModeName } from "./theory";
 
@@ -40,10 +41,26 @@ export interface Timbre {
   readonly brightness: number;
 }
 
-/** How the bass line moves. */
-export type BassStyle = "root" | "octave" | "walking" | "pulse" | "offbeat";
+/**
+ * How the bass line moves. "slide" is an 808: notes on the kick, sliding up an
+ * octave and back; "funk" is short syncopated notes with octave pops.
+ */
+export type BassStyle = "root" | "octave" | "walking" | "pulse" | "offbeat" | "slide" | "funk";
 /** How chords are played; "power" is a palm-muted riff of root–fifth–octave power chords. */
 export type ChordStyle = "sustain" | "stab" | "offbeat" | "arp" | "power";
+
+/** Subdivisions a hi-hat roll may use: 32nds (2), sixteenth triplets (3) or 64ths (4). */
+export type RollDivision = 2 | 3 | 4;
+
+/** How often off-beat hats become rolls, and how they subdivide. */
+export interface HatRolls {
+  /** 0–1: chance per off-beat hat at full drum intensity. */
+  readonly chance: number;
+  readonly divisions: readonly RollDivision[];
+}
+
+/** Drum patterns that replace the base pattern in one kind of section (e.g. a breakdown). */
+export type SectionDrums = Partial<Record<SectionKind, Partial<Record<DrumRole, string>>>>;
 
 /** A genre's musical tendencies. Pattern strings use the `x`/`o`/`.` notation of `parsePattern`. */
 export interface StyleProfile {
@@ -79,6 +96,12 @@ export interface StyleProfile {
   readonly levels?: Partial<Record<Role, number>>;
   readonly bassStyle: BassStyle;
   readonly chordStyle: ChordStyle;
+  /** Hi-hat rolls (trap, drill, phonk); none when absent. */
+  readonly hatRolls?: HatRolls;
+  /** Per-section drum patterns, e.g. blast beats in drops; other sections use `drums`. */
+  readonly sectionDrums?: SectionDrums;
+  /** Semitones (−12–0) to lower bass and power chords, e.g. deathcore's low tuning. */
+  readonly tuning?: number;
 }
 
 const tone = (waveform: Waveform, attack: number, decay: number, sustain: number, release: number, brightness = 1): Timbre => (
@@ -292,6 +315,12 @@ export interface BlendedStyle {
   readonly swing: number;
   /** Per-step importance (0–1) per drum role, averaged across styles. */
   readonly drums: Readonly<Record<DrumRole, readonly number[]>>;
+  /** Like `drums`, per section kind: each style contributes its section pattern or, without one, its base pattern. */
+  readonly sectionDrums: Readonly<Record<SectionKind, Readonly<Record<DrumRole, readonly number[]>>>>;
+  /** Roll chance averaged across styles; divisions from the heaviest style that rolls. */
+  readonly hatRolls: HatRolls;
+  /** Semitones to lower bass and power chords, averaged and rounded. */
+  readonly tuning: number;
   /** Progression templates with the weight of the style they came from. */
   readonly progressions: readonly (readonly [readonly number[], number])[];
   readonly harmonicRhythm: 0.5 | 1 | 2;
@@ -313,14 +342,29 @@ function average(weights: readonly (readonly [StyleId, number])[], value: (profi
   return weights.reduce((sum, [id, weight]) => sum + weight * value(styleProfiles[id]), 0);
 }
 
-function blendDrum(weights: readonly (readonly [StyleId, number])[], role: DrumRole): number[] {
+function blendDrum(weights: readonly (readonly [StyleId, number])[], role: DrumRole, kind?: SectionKind): number[] {
   const result = new Array<number>(16).fill(0);
   for (const [id, weight] of weights) {
-    const pattern = styleProfiles[id].drums[role];
+    const profile = styleProfiles[id];
+    const section = kind === undefined ? undefined : profile.sectionDrums?.[kind];
+    const pattern = section !== undefined && role in section ? section[role] ?? null : profile.drums[role];
     if (pattern === null) continue;
     parsePattern(pattern).forEach((value, step) => { result[step] += weight * value; });
   }
   return result;
+}
+
+function blendDrums(weights: readonly (readonly [StyleId, number])[], kind?: SectionKind): Record<DrumRole, number[]> {
+  return { kick: blendDrum(weights, "kick", kind), snare: blendDrum(weights, "snare", kind), hat: blendDrum(weights, "hat", kind) };
+}
+
+function blendRolls(weights: readonly (readonly [StyleId, number])[]): HatRolls {
+  const rolling = weights.filter(([id]) => styleProfiles[id].hatRolls !== undefined);
+  const heaviest = rolling.reduce<readonly [StyleId, number] | undefined>((best, entry) => best === undefined || entry[1] > best[1] ? entry : best, undefined);
+  return {
+    chance: average(weights, (profile) => profile.hatRolls?.chance ?? 0),
+    divisions: heaviest === undefined ? [] : styleProfiles[heaviest[0]].hatRolls?.divisions ?? [],
+  };
 }
 
 function blendTimbre(weights: readonly (readonly [StyleId, number])[], role: Role): Timbre {
@@ -364,7 +408,10 @@ export function blendStyles(mix: StyleMix): BlendedStyle {
     modes,
     pentatonic: numeric("pentatonic"),
     swing: numeric("swing"),
-    drums: { kick: blendDrum(weights, "kick"), snare: blendDrum(weights, "snare"), hat: blendDrum(weights, "hat") },
+    drums: blendDrums(weights),
+    sectionDrums: Object.fromEntries(sectionKinds.map((kind) => [kind, blendDrums(weights, kind)])) as Record<SectionKind, Record<DrumRole, number[]>>,
+    hatRolls: blendRolls(weights),
+    tuning: Math.round(average(weights, (profile) => profile.tuning ?? 0)),
     progressions: weights.flatMap(([id, weight]) => styleProfiles[id].progressions.map((template): [readonly number[], number] => [template, weight])),
     harmonicRhythm: dominant.harmonicRhythm,
     extensions: numeric("extensions"),

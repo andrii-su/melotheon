@@ -4,6 +4,7 @@
  */
 import type { MusicalParameters } from "./emotion";
 import type { NoteEvent } from "./events";
+import type { SectionKind } from "./form";
 import { realizeMelody } from "./melody";
 import type { Motif } from "./motif";
 import type { Rng } from "./random";
@@ -28,6 +29,8 @@ export interface BarContext {
   readonly isSectionEnd: boolean;
   /** True when the bar's section is a build. */
   readonly isBuild: boolean;
+  /** Kind of the bar's section, for section drum patterns. */
+  readonly section: SectionKind;
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
@@ -49,11 +52,20 @@ export function normalizeEvents(events: readonly NoteEvent[]): NoteEvent[] {
 
 const drumPitch: Record<DrumRole, number> = { kick: 36, snare: 50, hat: 80 };
 
-/** Drum hits from the blended pattern; builds end with a snare roll. */
+/** Turn some off-beat hats into rolls; styles without rolls draw no randomness. */
+function rollHats(rng: Rng, context: BarContext, events: readonly NoteEvent[]): NoteEvent[] {
+  const { chance, divisions } = context.style.hatRolls;
+  if (chance <= 0 || divisions.length === 0) return [...events];
+  const odds = chance * (0.5 + 0.5 * context.params.drumIntensity);
+  return events.map((event) => event.step % 4 !== 0 && rng.chance(odds) ? { ...event, roll: rng.pick(divisions) } : event);
+}
+
+/** Drum hits from the section's blended pattern; hats may roll; builds end with a snare roll. */
 export function drumPart(rng: Rng, context: BarContext, role: DrumRole): NoteEvent[] {
   const density = clamp01(0.3 * context.style.density + 0.7 * context.params.drumIntensity);
-  const hits = realizePattern(rng, context.style.drums[role], density);
-  const events = hits.map((hit) => ({ step: hit.step, length: 1, pitches: [drumPitch[role]], velocity: hit.velocity }));
+  const hits = realizePattern(rng, context.style.sectionDrums[context.section][role], density);
+  const played = hits.map((hit): NoteEvent => ({ step: hit.step, length: 1, pitches: [drumPitch[role]], velocity: hit.velocity }));
+  const events = role === "hat" ? rollHats(rng, context, played) : played;
   if (role === "snare" && context.isBuild && context.isSectionEnd) {
     const roll = Array.from({ length: 8 }, (_, index) => ({
       step: 8 + index, length: 1, pitches: [drumPitch.snare], velocity: 0.45 + 0.07 * index,
@@ -63,7 +75,13 @@ export function drumPart(rng: Rng, context: BarContext, role: DrumRole): NoteEve
   return normalizeEvents(events);
 }
 
-function bassSteps(style: BassStyle, slot: ChordSlot, density: number): number[] {
+/** Funk bass onsets within a bar, and the ones that pop up an octave. */
+const FUNK_STEPS = [0, 3, 6, 8, 11, 14];
+const FUNK_POPS = new Set([6, 14]);
+
+function bassSteps(style: BassStyle, slot: ChordSlot, context: BarContext): number[] {
+  const density = context.params.noteDensity;
+  const inSlot = (step: number) => step >= slot.step && step < slot.step + slot.length;
   const every = (interval: number, offset = 0) => Array.from(
     { length: Math.ceil(slot.length / interval) }, (_, index) => slot.step + offset + index * interval,
   ).filter((step) => step < slot.step + slot.length);
@@ -73,26 +91,46 @@ function bassSteps(style: BassStyle, slot: ChordSlot, density: number): number[]
     case "walking": return every(4);
     case "pulse": return every(2);
     case "offbeat": return every(4, 2);
+    case "funk": return FUNK_STEPS.filter(inSlot);
+    case "slide": {
+      const kicks = context.style.drums.kick.flatMap((value, step) => value >= 0.5 && inSlot(step) ? [step] : []);
+      return kicks.includes(slot.step) ? kicks : [slot.step, ...kicks];
+    }
   }
+}
+
+/** Octave jump and the glide into it: every third 808 note in a bar slides up, the next slides back. */
+function slideShape(barIndex: number): { readonly octave: number; readonly glide?: number } {
+  if (barIndex % 3 === 2) return { octave: 12, glide: -12 };
+  if (barIndex % 3 === 0 && barIndex > 0) return { octave: 0, glide: 12 };
+  return { octave: 0 };
 }
 
 function walkDegree(root: number, index: number): number {
   return root + [0, 2, 4, 5][index % 4];
 }
 
-/** Bass line following each chord root in the style's bass pattern. */
+/**
+ * Bass line following each chord root in the style's bass pattern, lowered by
+ * the style's tuning (never below MIDI 0).
+ */
 export function bassPart(context: BarContext): NoteEvent[] {
-  const { key, style, params } = context;
+  const { key, style } = context;
+  let noteInBar = 0;
   const events = context.slots.flatMap((slot) => {
-    const steps = bassSteps(style.bassStyle, slot, params.noteDensity);
+    const steps = bassSteps(style.bassStyle, slot, context);
     return steps.map((step, index): NoteEvent => {
       const degree = style.bassStyle === "walking" ? walkDegree(slot.chord.root, index) : slot.chord.root;
-      const octaveUp = style.bassStyle === "octave" && index % 2 === 1 ? 12 : 0;
+      const slide = style.bassStyle === "slide" ? slideShape(noteInBar) : { octave: 0 };
+      noteInBar += 1;
+      const octaveUp = (style.bassStyle === "octave" && index % 2 === 1) || (style.bassStyle === "funk" && FUNK_POPS.has(step)) ? 12 : slide.octave;
       const next = steps[index + 1] ?? slot.step + slot.length;
+      const length = style.bassStyle === "funk" ? Math.min(2, next - step) : next - step;
       return {
-        step, length: next - step,
-        pitches: [degreeToMidi(key, degree, 2) + octaveUp],
+        step, length,
+        pitches: [Math.max(0, degreeToMidi(key, degree, 2) + octaveUp + style.tuning)],
         velocity: index === 0 ? 0.95 : 0.8,
+        ...(slide.glide === undefined ? {} : { glide: slide.glide }),
       };
     });
   });
@@ -136,11 +174,15 @@ function chordSteps(rng: Rng, style: Exclude<ChordStyle, "power">, slot: ChordSl
 /** Lowest and highest MIDI root of a power chord (roughly E2–E3, the guitar's riff register). */
 const POWER_ROOT_RANGE = [40, 52] as const;
 
-/** Root, perfect fifth and octave of a chord root, folded into the riff register. */
-export function powerChord(key: Key, root: number): number[] {
+/**
+ * Root, perfect fifth and octave of a chord root, folded into the riff
+ * register lowered by `tuning` semitones (e.g. −7 for deathcore).
+ */
+export function powerChord(key: Key, root: number, tuning = 0): number[] {
+  const [low, high] = [POWER_ROOT_RANGE[0] + tuning, POWER_ROOT_RANGE[1] + tuning];
   let bass = degreeToMidi(key, root, 3);
-  while (bass > POWER_ROOT_RANGE[1]) bass -= 12;
-  while (bass < POWER_ROOT_RANGE[0]) bass += 12;
+  while (bass > high) bass -= 12;
+  while (bass < low) bass += 12;
   // Always a perfect fifth, even over a diminished scale degree (the riff "5" chord).
   return [bass, bass + 7, bass + 12];
 }
@@ -151,7 +193,7 @@ export function powerChord(key: Key, root: number): number[] {
  * each chord out instead.
  */
 function powerRiff(rng: Rng, context: BarContext, slot: ChordSlot): NoteEvent[] {
-  const pitches = powerChord(context.key, slot.chord.root);
+  const pitches = powerChord(context.key, slot.chord.root, context.style.tuning);
   if (context.style.density < 0.4) {
     return [{ step: slot.step, length: slot.length, pitches, velocity: 0.9 }];
   }
@@ -172,7 +214,7 @@ export function chordsPart(rng: Rng, context: BarContext, previous: readonly num
   if (chordStyle === "power") {
     const events = context.slots.flatMap((slot) => powerRiff(rng, context, slot));
     const last = context.slots[context.slots.length - 1];
-    return { events: normalizeEvents(events), voicing: last ? powerChord(context.key, last.chord.root) : previous };
+    return { events: normalizeEvents(events), voicing: last ? powerChord(context.key, last.chord.root, context.style.tuning) : previous };
   }
   const sustained = chordStyle === "sustain";
   const events = context.slots.flatMap((slot) => {
