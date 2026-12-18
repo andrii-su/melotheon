@@ -49,9 +49,10 @@ export interface StrudelSession {
    * Queue `plan` to start when the playing plan next reaches its end, without
    * stopping the scheduler.
    * @returns Seconds until the new plan starts.
+   * @throws {DOMException} `AbortError` when a later start, continuation or stop supersedes it.
    * @throws {Error} When nothing is playing.
    */
-  continueWith(plan: CompiledPlan): number;
+  continueWith(plan: CompiledPlan): Promise<number>;
   stop(): void;
   suspend(): Promise<void>;
 }
@@ -138,7 +139,8 @@ export class StrudelAudioEngine implements AudioEngine {
       if (!this.session) throw new Error("Nothing is playing");
       return this.session.continueWith(compiled);
     });
-    this.pending = operation.then(() => {}, () => {});
+    // Not chained into `pending`: a later play or stop must not wait for this
+    // continuation's sound downloads; the session cancels it instead.
     return operation;
   }
 

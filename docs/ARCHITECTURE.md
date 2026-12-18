@@ -35,15 +35,25 @@ bars on a sixteen-step grid, contiguous `sections` (intro/build/drop/break/
 outro), up to 16 role tracks (kick, snare, hat, bass, pad, chords, arp, lead),
 and a per-bar `timeline` for the UI (chord, style, mode, energy, tension,
 valence, arousal, applied motif mutations). Each track has a timbre (built-in
-waveform or noise plus ADSR) and one bar entry per bar: sorted,
+waveform or noise plus ADSR, and optionally a sampled `sound` from
+`src/engine/instruments.ts`, with the waveform as fallback) and one bar entry
+per bar: sorted,
 non-overlapping note events (`step`, `length`, `pitches`, `velocity`), a
 level and a low-pass cutoff.
 
 The renderer (`src/services/audio/strudel-patterns.ts`) encodes each bar as
-mini-notation (`[60@4 ~@4 [60,64,67]@8]`) and wraps a track's bars in `<…>`,
+mini-notation (`[60@4 ~@4 [60,64,67]@8]`) and joins a track's bars with `cat()`,
 so Strudel plays one bar per cycle (cps = BPM / 240). Velocity and cutoff use
-patterns with the same structure; swing uses `swingBy`. Only numbers are
-emitted, never code from the plan.
+patterns with the same structure; swing uses `swingBy`. Only numbers and
+catalogue sound ids are emitted, never code from the plan.
+
+Sampled sounds (`strudel-sounds.ts`) are loaded before a plan starts or is
+queued: the sample maps are registered once, then every pitch a track plays is
+fetched and decoded, each sound bounded by a 10 s timeout. A track whose sound
+is not ready plays its synth waveform. Pitched sounds play notes with only the
+attack and release of the timbre envelope; drum sounds are one-shots without a
+note (`s("[bassdrum1@1 ~@3 …]")`). Catalogue gains match each sound's loudness
+to the synth it replaces.
 
 ## Generative engine (`src/engine/`)
 

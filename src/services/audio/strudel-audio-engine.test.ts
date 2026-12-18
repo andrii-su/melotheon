@@ -14,7 +14,7 @@ function session() {
   const runtime: StrudelSession = {
     resume: async () => {},
     start: async () => { playing = true; starts++; },
-    continueWith: (next) => {
+    continueWith: async (next) => {
       if (!playing) throw new Error("Nothing is playing");
       continued.push(next);
       return 2.5;

@@ -9,8 +9,10 @@ The Web app is a generative music studio. A seeded engine (`src/engine/`)
 composes multi-section arrangements (intro, build, drop, break, outro) that
 evolve over time: motifs mutate, progressions vary, styles crossfade, and an
 emotion curve shapes tempo, harmony, density and timbre. Strudel plays the
-result with built-in synths. Audio starts only after pressing Play; no
-samples, API keys, or LLM calls are needed.
+result with recorded instruments where a style calls for them (piano, guitars,
+basses, sax, strings, brass, drum machines and an acoustic kit) and built-in
+synths elsewhere. Audio starts only after pressing Play; no API keys or LLM
+calls are needed.
 
 Prompts are interpreted locally by a keyword parser (English and Ukrainian).
 An LLM adapter exists behind the same interface but no backend is configured.
@@ -92,6 +94,16 @@ for the next implementation steps.
 LLM credentials belong on a backend, never in frontend source or `VITE_*`
 environment variables. The scaffold makes no provider calls. Store local
 secrets in ignored `.env` files when a backend is introduced.
+
+Instrument samples are not stored in the repo: on Play the session fetches
+Strudel's public sample maps (tidal-drum-machines, VCSL (CC0), the Salamander
+piano (CC-BY 3.0)) from `raw.githubusercontent.com` and General MIDI
+soundfonts from `felixroos.github.io/webaudiofontdata`, then caches them in
+the browser. The soundfont loader `eval`s the fetched preset files, so those
+hosts are trusted like a script CDN. Offline, or when a sound fails to load,
+its track plays the synth voice instead. Untick "Real instrument samples" to
+use synths only. The desktop shell's CSP blocks these hosts, so it plays
+synths until that is decided.
 
 Large sample libraries, models, and rendered tracks belong outside Git.
 Local `data/`, `models/`, and `outputs/` directories are ignored.

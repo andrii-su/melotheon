@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sectionKinds } from "../engine/form";
 import { roles, waveforms } from "../engine/styles";
+import { soundIds } from "../engine/instruments";
 import { modeIntervals, type ModeName } from "../engine/theory";
 
 // v1 timing: one repeating four-beat bar per track, with equal-length steps.
@@ -47,6 +48,8 @@ export const BarSchema = z.strictObject({
 /** Built-in synth voice: source and ADSR envelope (seconds, sustain is a level). */
 export const TimbreSchema = z.strictObject({
   waveform: z.enum(waveforms),
+  /** Sampled instrument; the renderer falls back to `waveform` when it cannot load. */
+  sound: z.enum(soundIds).optional(),
   attack: z.number().min(0).max(4),
   decay: z.number().min(0).max(4),
   sustain: unit,

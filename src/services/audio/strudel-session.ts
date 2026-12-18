@@ -1,5 +1,8 @@
-import { initStrudel, initAudio, setAudioContext, note, stack, cat, hush, type Pattern } from "@strudel/web";
+import { initStrudel, initAudio, setAudioContext, note, s, stack, cat, hush, type Pattern } from "@strudel/web";
+import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan, StrudelSession } from "./strudel-audio-engine";
+import type { CompiledTrackV2 } from "./strudel-patterns";
+import { loadSounds } from "./strudel-sounds";
 
 let sharedSession: Promise<StrudelSession> | undefined;
 
@@ -14,13 +17,28 @@ const SIMPLIFY_DELAY_MS = 1000;
 const TEMPO_WATCH_LEAD_MS = 600;
 const TEMPO_POLL_MS = 15;
 
-function buildPattern(plan: CompiledPlan): Pattern {
+/** One v2 track as a pattern: its sampled sound when ready, otherwise its synth voice. */
+function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Pattern {
+  const sound = track.sound !== undefined && ready.has(track.sound.name) ? track.sound : undefined;
+  const { attack, decay, sustain, release } = track.envelope;
+  if (sound?.kind === "drum") {
+    // One-shots without a note play at their recorded pitch; the synth envelope would cut their tails.
+    const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(bar.cutoff));
+    return cat(...bars).n(sound.variant).gain(track.gain * sound.gain);
+  }
+  const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(bar.cutoff));
+  if (sound) {
+    // Recorded instruments carry their own decay; keep only the attack and release shaping.
+    return cat(...bars).s(sound.name).n(sound.variant).gain(track.gain * sound.gain).attack(attack).release(release);
+  }
+  return cat(...bars).s(track.instrument).gain(track.gain)
+    .attack(attack).decay(decay).sustain(sustain).release(release);
+}
+
+function buildPattern(plan: CompiledPlan, ready: ReadonlySet<SoundId>): Pattern {
   const patterns = plan.tracks.map((track) => {
     if (!("bars" in track)) return note(track.notes).s(track.instrument).gain(track.gain);
-    const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(bar.cutoff));
-    const { attack, decay, sustain, release } = track.envelope;
-    const pattern = cat(...bars).s(track.instrument).gain(track.gain)
-      .attack(attack).decay(decay).sustain(sustain).release(release);
+    const pattern = trackPattern(track, ready);
     // Swing delays the second sixteenth of each eighth-note slice.
     return plan.swing ? pattern.swingBy(plan.swing / 3, 8) : pattern;
   });
@@ -56,6 +74,8 @@ export function createStrudelSession(): Promise<StrudelSession> {
     const [repl] = await Promise.all([initStrudel({ audioContext: context }), resumed]);
     await initAudio();
     let latest: Segment | undefined;
+    /** Increases on start, continueWith and stop, so a slow sound load can tell it was superseded. */
+    let generation = 0;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const later = (ms: number, action: () => void) => {
       const timer = setTimeout(() => { timers.delete(timer); action(); }, ms);
@@ -85,13 +105,21 @@ export function createStrudelSession(): Promise<StrudelSession> {
       },
       async start(plan) {
         clearTimers();
-        const pattern = buildPattern(plan);
+        const current = ++generation;
+        const ready = await loadSounds(plan);
+        if (current !== generation) throw new DOMException("Playback cancelled", "AbortError");
+        const pattern = buildPattern(plan, ready);
         repl.setCps(plan.cps);
         await repl.setPattern(pattern, true);
         // cat() indexes bars by absolute cycle, so the plan loops at multiples of `bars` from cycle 0.
         latest = { plan: pattern, startCycle: 0, bars: plan.bars, cps: plan.cps, scheduled: pattern };
       },
-      continueWith(plan) {
+      async continueWith(plan) {
+        if (!latest) throw new Error("Nothing is playing");
+        const current = ++generation;
+        // Load before choosing the boundary: a slow download moves the hand-over to a later loop end.
+        const ready = await loadSounds(plan);
+        if (current !== generation) throw new DOMException("Playback cancelled", "AbortError");
         if (!latest) throw new Error("Nothing is playing");
         clearTimers();
         const now = repl.scheduler.now();
@@ -117,7 +145,7 @@ export function createStrudelSession(): Promise<StrudelSession> {
           }
         }
         // Shifting by `boundary` makes the new plan start at its first bar.
-        const next = buildPattern(plan).late(boundary);
+        const next = buildPattern(plan, ready).late(boundary);
         const scheduled = stack(
           keep.scheduled.filterWhen((begin) => begin.valueOf() < boundary),
           next.filterWhen((begin) => begin.valueOf() >= boundary),
@@ -135,6 +163,7 @@ export function createStrudelSession(): Promise<StrudelSession> {
         return seconds;
       },
       stop() {
+        generation++;
         clearTimers();
         latest = undefined;
         hush();
