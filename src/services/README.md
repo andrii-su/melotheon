@@ -24,15 +24,26 @@ executes generated JavaScript or loads external samples.
 
 Reference: https://strudel.cc/technical-manual/project-start/
 
-## LLM
+## Prompts and LLM
 
-Implement `MusicPlanGenerator` against an application backend. Choose the LLM
-provider there, keep credentials server-side, request structured output, and
-validate the response with `MusicPlanSchema` at the frontend boundary too.
-Support cancellation, malformed output, and network failures. Do not store a
-provider key in a `VITE_*` variable: those values are public client code.
+`PromptInterpreter` turns text into a validated `MusicIntent` (a composition
+request without seed and volume). `LocalPromptInterpreter` is the default: a
+deterministic keyword parser (`src/engine/prompt.ts`, English and Ukrainian)
+for styles, emotions, modifiers, instruments (including "no drums" / "без
+барабанів"), tempo, length, key and journey shapes; "then", "потім", "→" and
+"from … to …" create keyframes. It reports every recognised term.
 
-No backend, provider, or endpoint has been configured yet.
+`LlmPromptInterpreter` is an adapter only: it sends instructions, the prompt
+and the JSON Schema of `MusicIntentSchema` through an injected `LlmTransport`
+(`createHttpTransport(endpoint)` for an application backend), validates the
+reply with Zod, and can fall back to the local parser. Cancellation is never
+replaced by the fallback. Tests use a mocked transport.
+
+`PromptPlanGenerator` implements `MusicPlanGenerator`: interpreter → `compose`
+→ MusicPlan v2, seeded by a hash of the prompt.
+
+No backend, provider, or endpoint has been configured yet. Keep credentials on
+the backend; never in `VITE_*` variables, which are public client code.
 
 ## IndexedDB
 
