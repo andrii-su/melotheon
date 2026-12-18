@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { MusicPlanV2 } from "../domain/music-plan";
+import { flowAt } from "../engine/flow";
 import { player } from "../services/audio/player";
 import { preloadStrudel } from "../services/audio/strudel-audio-engine";
 import { usePlayerStore } from "../state/player-store";
@@ -49,7 +50,7 @@ export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
       {plan && <p>{plan.bpm} BPM · {plan.key} · {plan.bars} bars · {plan.tracks.length} instruments · {endless ? "evolves at the end" : "loops at the end"}</p>}
       <label className="toggle">
         <input type="checkbox" checked={endless} onChange={(event) => setEndless(event.target.checked)} />
-        Evolve endlessly{endless && cycle > 0 ? ` · cycle ${cycle + 1}` : ""}
+        Evolve endlessly{endless && cycle > 0 ? ` · cycle ${cycle + 1} · chapter ${flowAt(cycle).chapter + 1}, ${flowAt(cycle).phase}` : ""}
       </label>
       <div className="transport">
         <button onClick={() => { if (plan) void player.play(plan); }}

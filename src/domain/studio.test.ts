@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { compose } from "../engine/arrange";
 import { emotionPresets, sampleCurve } from "../engine/emotion";
 import { parsePrompt } from "../engine/prompt";
-import { StyleMixSchema } from "../engine/styles";
-import { applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest } from "./studio";
+import { flowAt, styleNeighbours } from "../engine/flow";
+import { dominantStyle, StyleMixSchema } from "../engine/styles";
+import { applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest, type StudioSettings } from "./studio";
 
 describe("studio settings", () => {
   it("compose into a valid plan by default", () => {
@@ -65,12 +66,33 @@ describe("evolveSettings", () => {
     expect(next.seed).toBe("first-light~1");
   });
 
-  it("is deterministic and keeps or gently modulates the key", () => {
+  it("is deterministic and continues in the key the last cycle ended in, moving only at a new chapter", () => {
     expect(evolveSettings(defaultStudioSettings, 3, 2)).toEqual(evolveSettings(defaultStudioSettings, 3, 2));
     for (let cycle = 1; cycle < 30; cycle++) {
       const next = evolveSettings(defaultStudioSettings, cycle, 2);
-      expect([2, 7, 9]).toContain(next.tonic);
+      if (flowAt(cycle).newChapter) expect([2, 7, 9, 4, 0]).toContain(next.tonic);
+      else expect(next.tonic).toBe(2);
     }
+  });
+
+  it("moves to a genre related to the dominant style when a chapter starts", () => {
+    let settings: StudioSettings = { ...defaultStudioSettings, startMix: { jazz: 1 }, endMix: null };
+    for (let cycle = 1; cycle <= 5; cycle++) settings = evolveSettings(settings, cycle, 0);
+    // Cycle 5 opens the second chapter: its end mix is led by a neighbour of jazz.
+    expect(styleNeighbours.jazz).toContain(dominantStyle(settings.endMix!));
+  });
+
+  it("raises energy towards each chapter's peak and settles after it", () => {
+    let settings = defaultStudioSettings;
+    const arousal: number[] = [];
+    for (let cycle = 1; cycle <= 8; cycle++) {
+      settings = evolveSettings(settings, cycle, 0);
+      arousal.push(settings.endEmotion.arousal);
+    }
+    // Cycles 3 and 7 are peaks; 4 and 8 settle.
+    expect(arousal[2]).toBeGreaterThan(arousal[0]);
+    expect(arousal[3]).toBeLessThan(arousal[2]);
+    expect(arousal[6]).toBeGreaterThan(arousal[7]);
   });
 
   it("keeps style weights valid over long runs for many seeds", () => {

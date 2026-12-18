@@ -118,11 +118,14 @@ const modulations: readonly (readonly [number, number])[] = [[5, 2], [7, 2], [2,
 const modulatingKinds = new Set<SectionKind>(["build", "drop", "break"]);
 /** Bars per possible modulation: a 64-bar piece may modulate twice, a 24-bar sketch never. */
 const BARS_PER_MODULATION = 32;
+/** Shortest piece that may lift its last drop by a whole step. */
+const LIFT_MIN_BARS = 48;
 
 /**
  * Choose the tonic of every section: short pieces stay in one key; longer
  * ones modulate at builds, drops or breaks (at most one change per 32 bars),
- * often lifting the last drop by a whole step, and return home for an outro.
+ * pieces of 48+ bars often lift the last drop by a whole step, and the outro
+ * returns home.
  *
  * @param kinds - Section kinds in order.
  * @param tonic - Home tonic pitch class.
@@ -137,7 +140,8 @@ export function planTonics(rng: Rng, kinds: readonly SectionKind[], tonic: numbe
   const candidates = kinds.map((_, index) => index)
     .filter((index) => index > 0 && modulatingKinds.has(kinds[index]) && kinds[index - 1] !== kinds[index]);
   const changes = new Map<number, number>();
-  if (lastDrop > 1 && rng.chance(0.6)) changes.set(lastDrop, 2);
+  // A lift needs room to land: in short pieces (and endless cycles of them) it would climb every few minutes.
+  if (lastDrop > 1 && bars >= LIFT_MIN_BARS && rng.chance(0.6)) changes.set(lastDrop, 2);
   for (const index of candidates) {
     if (changes.size >= budget) break;
     if (!changes.has(index) && index < lastDrop && rng.chance(0.5)) changes.set(index, rng.weighted([...modulations]));
@@ -146,8 +150,8 @@ export function planTonics(rng: Rng, kinds: readonly SectionKind[], tonic: numbe
   kinds.forEach((kind, index) => {
     const move = changes.get(index);
     if (move !== undefined) current = mod(current + move, 12);
-    // The outro returns home unless the piece ends on the lifted last drop.
-    if (kind === "outro" && index === kinds.length - 1 && !changes.has(lastDrop)) current = tonic;
+    // The outro always returns home: endless mode continues from the final key, so a lift must not carry over.
+    if (kind === "outro" && index === kinds.length - 1) current = tonic;
     tonics[index] = current;
   });
   return tonics;

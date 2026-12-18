@@ -72,4 +72,12 @@ describe("planTonics", () => {
     }
     expect(modulated).toBeGreaterThan(20);
   });
+
+  it("ends pieces with an outro at home, so endless cycles do not keep climbing", () => {
+    for (const bars of [32, 64, 128]) {
+      for (let seed = 0; seed < 40; seed++) {
+        expect(planTonics(createRng(`k${seed}`), kinds, 2, bars).at(-1)).toBe(2);
+      }
+    }
+  });
 });
