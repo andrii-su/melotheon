@@ -67,7 +67,10 @@ and per-decision forks, so equal requests give equal plans.
 - `emotion`: five-axis spectrum (valence, arousal, tension, brightness,
   density), keyframed curves and journeys, mapping to musical parameters.
 - `styles`: genre profiles, weighted blending, crossfading style timelines.
-- `form`: sections and their energy/tension arc.
+- `form`: sections and their energy/tension arc. Breaks last two or four
+  bars; every phrase keeps a rhythm role and a second instrument
+  (`activeRoles` in `arrange`), and a break ends with a snare fill while
+  pitched parts open their filter like a riser.
 - `harmonic-plan`: harmony across the piece. A section's chords develop
   phrase by phrase (A, A′, B, A″ …: varied returns of the section's theme
   plus new contrast phrases), recurring sections vary their earlier theme
