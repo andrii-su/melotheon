@@ -49,7 +49,9 @@ export function useEndlessEvolution(
     const timer = window.setTimeout(() => {
       if (player.revision !== revision) return;
       pending.current = revision;
-      evolve(tonicOfKeyName(active.key) ?? 0);
+      // Continue in the key the arrangement ended in: long arrangements modulate.
+      const endKey = active.timeline[active.timeline.length - 1]?.key ?? active.key;
+      evolve(tonicOfKeyName(endKey) ?? tonicOfKeyName(active.key) ?? 0);
     }, Math.max(0, remaining - lead));
     return () => window.clearTimeout(timer);
   }, [endless, status, active, startedAt, evolve]);

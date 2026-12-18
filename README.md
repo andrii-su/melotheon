@@ -150,8 +150,12 @@ time; nobody has listened to the output yet.
 Play composes the current settings; while playing, changed settings can be
 applied with Apply & replay. The arrangement loops at the end, unless
 **Evolve endlessly** is on: then each finished arrangement hands over to a
-continuation that starts where the emotional journey ended, drifts the
-emotion and style mix, and keeps the key (sometimes moving a fourth or fifth).
+continuation that starts where the emotional journey ended and the previous
+cycle's key. Cycles are grouped into chapters of four with an arc (rising,
+building, peak, settling) that steers energy, tension and density; each new
+chapter moves the style mix to a related genre (lo-fi → jazz or house, house
+→ techno or synthwave, metal → thrash or doom …) and may change key by a
+fourth or fifth, while cycles inside a chapter only add a touch of colour.
 The next arrangement is composed shortly before the current one ends and
 starts exactly on its last bar line, without stopping the audio.
 The controls follow the evolution. The same

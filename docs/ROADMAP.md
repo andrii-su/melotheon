@@ -46,4 +46,5 @@
 - [ ] Listen-test and tune the styles (levels, timbres, drum sounds) by ear.
 - [x] Endless mode: compose the next arrangement as the current one ends.
 - [x] Gapless hand-over between cycles: the next plan is queued on the running scheduler at the loop boundary.
+- [x] Endless flow: chapters with an energy arc, a genre journey through related styles, key changes per chapter.
 - [ ] Optional AI providers (see docs/huggingface-models.md).

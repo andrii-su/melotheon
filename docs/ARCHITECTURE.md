@@ -71,9 +71,15 @@ and per-decision forks, so equal requests give equal plans.
   phrase by phrase (A, A′, B, A″ …: varied returns of the section's theme
   plus new contrast phrases), recurring sections vary their earlier theme
   further, builds speed up their harmony in the last phrase, and pieces of
-  32+ bars modulate at builds, drops or breaks (one change per 32 bars, often
-  a whole-step lift for the last drop, back home for the outro). Each
-  timeline bar records its key.
+  32+ bars modulate at builds, drops or breaks (one change per 32 bars; 48+
+  bars often lift the last drop by a whole step; the outro returns home).
+  Each timeline bar records its key.
+- `flow`: the long arc of endless mode. Cycles form chapters of four
+  (rising, building, peak, settling); `flowEmotion` steers the next cycle's
+  emotion toward the phase energy, `flowMix` decays the style mix and, at a
+  new chapter, adds a neighbour from a genre graph, and `flowTonic` changes
+  key only at chapter starts. `evolveSettings` in `domain/studio` combines
+  them, starting from the key the previous cycle ended in.
 - `parts`, `arrange`: `compose(CompositionRequest)` → validated MusicPlan v2.
   Per bar: emotion curve × section arc → parameters; per section: mode,
   progression (recurring sections vary theirs) and an evolving motif; per
