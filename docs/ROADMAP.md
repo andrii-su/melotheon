@@ -43,6 +43,7 @@
 - [x] Studio UI: prompt, style mixer, emotion pad, arrangement, timeline.
 - [x] Sampled instruments per style (GM soundfonts, drum machines, VCSL, piano) with synth fallback.
 - [x] Metal styles (Heavy Metal, Thrash, Doom) with power-chord riffs and per-style role levels.
+- [x] Eight more genres (hip hop, trap, drill, pop, deathcore, phonk, funk, reggaeton) with hi-hat rolls, 808 glides, section drum patterns and low tuning.
 - [x] Harmony that develops over the piece (phrase forms, varied recurrences, modulations by length).
 - [ ] Listen-test and tune the styles (levels, timbres, drum sounds) by ear.
 - [x] Endless mode: compose the next arrangement as the current one ends.

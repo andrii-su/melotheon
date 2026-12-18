@@ -60,6 +60,32 @@ PR to `main` (deleting the merged base branch does this) before merging it.
 - Browsers other than headless Chromium; mobile layout beyond CSS breakpoints.
 - Hugging Face browser speeds (estimates in the doc); no model was downloaded.
 
+## Next level: Part 4, genres (branch `feat/genres`)
+
+Design: `docs/superpowers/specs/2026-12-18-next-level-design.md` (on the
+Part 1–3 branches); plan: `docs/superpowers/plans/2026-12-18-genres.md`.
+Parts 1–3 are #35 (breaks), #36 (seeking) and #37 (effects); this PR is
+independent of them, so `docs/progress.md` and `docs/ROADMAP.md` need a small
+merge resolution.
+
+- Done: hip hop (boom bap), trap, drill, pop, deathcore, phonk, funk,
+  reggaeton; rolls, glides, section drums, tuning; prompt words (EN/UK);
+  flow neighbours. The older 11 styles compose byte-identical plans.
+- Follow-up after #37 merges: default effects per genre (needs
+  `StyleProfile.effects` from #37). Intended: deathcore chords and lead
+  overdrive .8, pad atmosphere .5; phonk arp tape .4, lead overdrive .3; trap
+  and drill pad and lead atmosphere .4; hip hop chords tape .4; pop lead wide
+  .5, pad atmosphere .3; funk chords wide .3; reggaeton lead wide .4.
+- Open: the breaks property test from #35 loops over every style; with 19
+  styles it takes about 45 s. Recommended: keep it (CI has time), or sample
+  styles per seed if it becomes slow.
+- Open: with 19 genres the style mixer is a long list, especially on a
+  phone (`docs/screenshots/genres-mobile.png`). Recommended for Part 5:
+  show only styles with weight plus an "add genre" picker grouped by family
+  (electronic, hip hop, metal, band).
+- Open: genre character is tuned by measurement and theory, not by ear.
+  Recommended: a listening pass on trap, drill and phonk 808 levels.
+
 ## Open questions (my recommendation first)
 
 1. **Old v1 composer UI was removed in #22.** The engine's style blending

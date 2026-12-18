@@ -145,3 +145,23 @@ describe("metal styles", () => {
     expect(mix("angry and loud")).toEqual({ metal: 1 });
   });
 });
+
+describe("new genres", () => {
+  const styleOf = (prompt: string) => Object.keys(parsePrompt(prompt).intent.styles[0].mix);
+
+  it("recognises each genre in English and Ukrainian", () => {
+    const cases: [string, string][] = [
+      ["dark trap beat", "trap"], ["реп біт", "hiphop"], ["boom bap", "hiphop"], ["хіп хоп", "hiphop"],
+      ["дезкор", "deathcore"], ["death metal", "deathcore"], ["фанк", "funk"], ["регетон", "reggaeton"],
+      ["drill", "drill"], ["дріл", "drill"], ["поп", "pop"], ["pop song", "pop"], ["phonk", "phonk"], ["фонк", "phonk"],
+      ["трап", "trap"], ["reggaeton", "reggaeton"], ["funky", "funk"],
+    ];
+    for (const [prompt, style] of cases) expect(styleOf(prompt), prompt).toEqual([style]);
+  });
+
+  it("does not read ordinary words as genres", () => {
+    for (const prompt of ["rapid", "trapped", "попереду", "popular"]) {
+      expect(parsePrompt(prompt).matches.filter((match) => match.category === "style"), prompt).toEqual([]);
+    }
+  });
+});
