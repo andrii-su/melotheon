@@ -35,7 +35,7 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 - Two read-only review agents: one fuzzed `compose()` with 900 requests, the
   other probed the parser with realistic prompts and read the UI and timers.
   Every bug-level finding is fixed with a test; two minor ones are documented
-  instead (evolution folds in unapplied edits; "from … to" over-splitting).
+  instead (evolution folds in unapplied edits; "from … to" over-splitting, since fixed in #25).
 - Headless Chromium through the Vite dev server: prompt → controls →
   Play reaches `playing` with the playhead advancing; endless mode hands
   over cycles on time and without a gap (#26); Stop cancels pending hand-overs.
