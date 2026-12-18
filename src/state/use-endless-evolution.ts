@@ -9,36 +9,51 @@ import { useStudioStore } from "./studio-store";
  * In endless mode, evolve the settings when the playing arrangement ends and
  * play the newly composed plan.
  *
- * Timing uses wall-clock time from playback start, like the playhead, so the
+ * Timing uses wall-clock time from `startedAt`, like the playhead, so the
  * hand-over can be a little early or late, and restarting the scheduler
- * leaves a short gap.
+ * leaves a short gap. Any newer play or stop request (tracked by the player's
+ * revision) cancels a pending hand-over.
  *
- * @param draft - The plan composed from the current settings.
+ * @param draft - The plan composed from the current settings, or null when they cannot be composed.
  * @param active - The plan the player is playing.
+ * @param startedAt - performance.now() when `active` started playing.
  */
-export function useEndlessEvolution(draft: MusicPlanV2 | null, active: MusicPlan | null, status: PlayerStatus): void {
+export function useEndlessEvolution(
+  draft: MusicPlanV2 | null, active: MusicPlan | null, status: PlayerStatus, startedAt: number | null,
+): void {
   const endless = useStudioStore((state) => state.endless);
   const evolve = useStudioStore((state) => state.evolve);
-  const awaitingNext = useRef(false);
+  /** Player revision at which a hand-over was requested, or null. */
+  const pending = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!endless || status !== "playing" || active?.version !== 2) return;
+    if (!endless || status !== "playing" || active?.version !== 2 || startedAt === null) return;
     const duration = (active.bars * 240 / active.bpm) * 1000;
+    // When endless is switched on mid-playback, wait only for the end of the current loop.
+    const remaining = duration - ((performance.now() - startedAt) % duration);
+    const revision = player.revision;
     const timer = window.setTimeout(() => {
-      awaitingNext.current = true;
+      if (player.revision !== revision) return;
+      pending.current = revision;
       evolve(tonicOfKeyName(active.key) ?? 0);
-    }, duration);
+    }, remaining);
     return () => window.clearTimeout(timer);
-  }, [endless, status, active, evolve]);
+  }, [endless, status, active, startedAt, evolve]);
 
   useEffect(() => {
-    // Stopping (or leaving endless mode) cancels a pending hand-over.
-    if (!endless || status !== "playing") {
-      awaitingNext.current = false;
+    if (pending.current === null) return;
+    // Stop, Apply & replay, or leaving endless mode supersede the hand-over.
+    if (!endless || status !== "playing" || player.revision !== pending.current) {
+      pending.current = null;
       return;
     }
-    if (!awaitingNext.current || !draft || draft === active) return;
-    awaitingNext.current = false;
+    // Evolved settings that cannot be composed leave the current plan looping; the player shows the error.
+    if (draft === null) {
+      pending.current = null;
+      return;
+    }
+    if (draft === active) return;
+    pending.current = null;
     void player.play(draft);
   }, [endless, status, draft, active]);
 }

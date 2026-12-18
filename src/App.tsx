@@ -14,9 +14,9 @@ export function App() {
   const settings = useStudioStore((state) => state.settings);
   const reset = useStudioStore((state) => state.reset);
   const { plan, error } = useComposedPlan(settings);
-  const { plan: activePlan, status } = usePlayerStore();
-  const currentBar = usePlayhead(activePlan, status);
-  useEndlessEvolution(plan, activePlan, status);
+  const { plan: activePlan, status, startedAt } = usePlayerStore();
+  const currentBar = usePlayhead(activePlan, status, startedAt);
+  useEndlessEvolution(plan, activePlan, status, startedAt);
   // The playhead belongs to the playing plan; show it only when that is the one on screen.
   const timelineBar = activePlan === plan ? currentBar : null;
   return (

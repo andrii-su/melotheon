@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compose } from "../engine/arrange";
 import { emotionPresets, sampleCurve } from "../engine/emotion";
 import { parsePrompt } from "../engine/prompt";
+import { StyleMixSchema } from "../engine/styles";
 import { applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest } from "./studio";
 
 describe("studio settings", () => {
@@ -69,6 +70,17 @@ describe("evolveSettings", () => {
     for (let cycle = 1; cycle < 30; cycle++) {
       const next = evolveSettings(defaultStudioSettings, cycle, 2);
       expect([2, 7, 9]).toContain(next.tonic);
+    }
+  });
+
+  it("keeps style weights valid over long runs for many seeds", () => {
+    for (const seed of ["a", "b", "c", "night", "first-light", "x1", "x2", "x3", "x4", "x5", "x6"]) {
+      let settings = { ...defaultStudioSettings, seed };
+      for (let cycle = 1; cycle <= 40; cycle++) {
+        settings = evolveSettings(settings, cycle, settings.tonic ?? 0);
+        expect(StyleMixSchema.safeParse(settings.endMix).success, `${seed} cycle ${cycle}`).toBe(true);
+        expect(toCompositionRequest(settings)).not.toBeNull();
+      }
     }
   });
 

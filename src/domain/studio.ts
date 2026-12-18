@@ -139,9 +139,9 @@ function driftMix(rng: Rng, from: StyleMix): StyleMix {
     const newcomer = rng.pick(styleIds);
     next[newcomer] = (next[newcomer] ?? 0) + 0.3 + 0.4 * rng.next();
   }
-  // Keep the three heaviest styles so blends stay recognisable.
-  const kept = Object.entries(next).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  return Object.fromEntries(kept) as StyleMix;
+  // Keep the three heaviest styles so blends stay recognisable, normalised so weights stay within 0–1.
+  const kept = Object.fromEntries(Object.entries(next).sort((a, b) => b[1] - a[1]).slice(0, 3)) as StyleMix;
+  return Object.fromEntries(normalizeMix(kept)) as StyleMix;
 }
 
 /**
@@ -150,7 +150,8 @@ function driftMix(rng: Rng, from: StyleMix): StyleMix {
  * The new journey starts where the previous one ended and drifts to a nearby
  * emotion; the style mix continues from the previous end mix and drifts; the
  * key is kept, occasionally moving a fourth or fifth. Deterministic for the
- * same settings, cycle and tonic.
+ * same settings, cycle and tonic. It starts from the current settings, so
+ * edits not yet applied to playback carry into the next cycle.
  *
  * @param settings - Settings of the cycle that is ending.
  * @param cycle - 1 for the first continuation, 2 for the next, …
