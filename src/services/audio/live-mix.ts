@@ -63,7 +63,8 @@ export function liveControls(role: Role, cps: number): Record<LiveControlName, n
   const strip = current[role];
   const unless = (value: number, neutral: number) => value === neutral ? undefined : value;
   return {
-    postgain: strip.gain,
+    // Waveshaping boosts small signals by (1 + shape) / (1 - shape); take it back so presets keep their level.
+    postgain: strip.gain * (1 - strip.shape) / (1 + strip.shape),
     room: strip.room,
     roomsize: strip.roomSize,
     delay: strip.delay,
@@ -76,4 +77,14 @@ export function liveControls(role: Role, cps: number): Record<LiveControlName, n
     phaser: unless(strip.phaser, neutralEffects.phaser),
     pan: unless(strip.pan, neutralEffects.pan),
   };
+}
+
+/**
+ * The low-pass cutoff for a bar of `role`: the arrangement's cutoff scaled and
+ * capped by the role's effects, and kept above its high-pass so a band never closes.
+ */
+export function liveCutoff(role: Role, cutoff: number): number {
+  const strip = current[role];
+  const lowPass = Math.min(cutoff * strip.lpfScale, strip.lpfCeiling);
+  return strip.hpf > neutralEffects.hpf ? Math.max(lowPass, strip.hpf * 1.5) : lowPass;
 }

@@ -5,7 +5,7 @@ import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan, StrudelSession } from "./strudel-audio-engine";
 import type { CompiledTrackV2 } from "./strudel-patterns";
 import { connectMasterLimiter } from "./limiter";
-import { liveControlNames, liveControls, liveStrip, orbitOf } from "./live-mix";
+import { liveControlNames, liveControls, liveCutoff, orbitOf } from "./live-mix";
 import { loadSounds } from "./strudel-sounds";
 
 let sharedSession: Promise<StrudelSession> | undefined;
@@ -21,9 +21,9 @@ const SIMPLIFY_DELAY_MS = 1000;
 const TEMPO_WATCH_LEAD_MS = 600;
 const TEMPO_POLL_MS = 15;
 
-/** The bar's low-pass cutoff, scaled live by the role's effect preset. */
-function liveCutoff(track: CompiledTrackV2, cutoff: number): Pattern {
-  return signal(() => cutoff * liveStrip(track.role).lpfScale);
+/** The bar's low-pass cutoff, shaped live by the role's effect preset. */
+function cutoffPattern(track: CompiledTrackV2, cutoff: number): Pattern {
+  return signal(() => liveCutoff(track.role, cutoff));
 }
 
 /** Route a track to its role's orbit and read the role's mixer values live (see `live-mix`). */
@@ -40,10 +40,10 @@ function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Patt
   const { attack, decay, sustain, release } = track.envelope;
   if (sound?.kind === "drum") {
     // One-shots without a note play at their recorded pitch; the synth envelope would cut their tails.
-    const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(liveCutoff(track, bar.cutoff)));
+    const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff)));
     return cat(...bars).n(sound.variant).gain(track.gain * sound.gain);
   }
-  const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(liveCutoff(track, bar.cutoff)));
+  const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff)));
   if (sound) {
     // Recorded instruments carry their own decay; keep only the attack and release shaping.
     return cat(...bars).s(sound.name).n(sound.variant).gain(track.gain * sound.gain).attack(attack).release(release);

@@ -19,6 +19,11 @@ describe("resolveEffects", () => {
     expect(resolveEffects("tape", 0.5, "lead").crushBits).toBe(13);
   });
 
+  it("keeps the reverb size fixed while the amount moves, so the reverb is not rebuilt", () => {
+    expect(resolveEffects("atmosphere", 0.3, "pad").roomSize).toBe(6);
+    expect(resolveEffects("atmosphere", 0.9, "pad").roomSize).toBe(6);
+  });
+
   it("spreads wide instruments across the stereo field", () => {
     expect(resolveEffects("wide", 1, "arp").pan).toBe(0.75);
     expect(resolveEffects("wide", 1, "chords").pan).toBe(0.3);

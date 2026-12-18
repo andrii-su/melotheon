@@ -42,6 +42,8 @@ export interface EffectParams {
   readonly hpf: number;
   /** Multiplier on the arrangement's low-pass cutoff. */
   readonly lpfScale: number;
+  /** Highest low-pass cutoff in Hz; 20000 means no ceiling. */
+  readonly lpfCeiling: number;
   /** 0–1 phaser depth. */
   readonly phaser: number;
   /** 0 left, 0.5 centre, 1 right. */
@@ -51,7 +53,7 @@ export interface EffectParams {
 /** Parameters that leave the sound as arranged. */
 export const neutralEffects: EffectParams = {
   room: 0, roomSize: 2, delay: 0, delayBeats: 0.75, delayFeedback: 0.3, distort: 0, shape: 0,
-  crushBits: 16, hpf: 20, lpfScale: 1, phaser: 0, pan: 0.5,
+  crushBits: 16, hpf: 20, lpfScale: 1, lpfCeiling: 20000, phaser: 0, pan: 0.5,
 };
 
 /** Each preset at amount 1; unlisted parameters stay neutral. */
@@ -60,7 +62,8 @@ export const effectPresets: Record<EffectPresetId, Partial<EffectParams>> = {
   atmosphere: { room: 0.6, roomSize: 6, delay: 0.25, delayBeats: 0.75, delayFeedback: 0.4, lpfScale: 0.8 },
   overdrive: { distort: 0.6, shape: 0.3, lpfScale: 0.9 },
   tape: { crushBits: 10, shape: 0.2, lpfScale: 0.6, room: 0.15 },
-  telephone: { hpf: 500, lpfScale: 0.25, shape: 0.25, crushBits: 12 },
+  // An absolute band (not a scaled cutoff), so dark bars cannot close it below the high-pass.
+  telephone: { hpf: 500, lpfCeiling: 3000, shape: 0.25, crushBits: 12 },
   wide: { room: 0.25, delay: 0.15, delayBeats: 0.5 },
 };
 
@@ -85,7 +88,8 @@ export function resolveEffects(preset: EffectPresetId, amount: number, role: Rol
   const resolved = Object.fromEntries(
     (Object.keys(neutralEffects) as (keyof EffectParams)[]).map((key) => [key, mix(key)]),
   ) as unknown as EffectParams;
-  return { ...resolved, crushBits: Math.round(resolved.crushBits) };
+  // Superdough rebuilds an orbit's reverb whenever its size changes, so the size does not follow the amount.
+  return { ...resolved, crushBits: Math.round(resolved.crushBits), roomSize: share > 0 ? target.roomSize : neutralEffects.roomSize };
 }
 
 /** One instrument's mixer settings. */
