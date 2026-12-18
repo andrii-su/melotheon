@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo } from "react";
+import { ZodError } from "zod";
 import { toCompositionRequest, type StudioSettings } from "../domain/studio";
 import type { MusicPlanV2 } from "../domain/music-plan";
 import { compose } from "../engine/arrange";
@@ -18,7 +19,8 @@ export function useComposedPlan(settings: StudioSettings): ComposedPlan {
       return { plan: compose(request), error: null };
     } catch (cause) {
       // Invalid combinations (such as every instrument off) are explained, not thrown.
-      return { plan: null, error: cause instanceof Error ? "These settings cannot be composed. Check the instruments." : String(cause) };
+      const detail = cause instanceof ZodError ? cause.issues[0]?.message : cause instanceof Error ? cause.message : undefined;
+      return { plan: null, error: `These settings cannot be composed${detail ? `: ${detail}` : "."}` };
     }
   }, [deferred]);
 }

@@ -1,3 +1,4 @@
+import { MAX_BARS } from "../engine/form";
 import { roles, type Role } from "../engine/styles";
 import { useStudioStore } from "../state/studio-store";
 
@@ -25,14 +26,14 @@ export function ArrangementControls() {
       <div className="slider-grid">
         <div className="slider-control">
           <label htmlFor="bars">Length <output>{settings.bars} <small>bars</small></output></label>
-          <input id="bars" type="range" min="8" max="192" step="4" value={settings.bars} onChange={(event) => update({ bars: Number(event.target.value) })} />
+          <input id="bars" type="range" min="8" max={MAX_BARS} step="4" value={settings.bars} onChange={(event) => update({ bars: Number(event.target.value) })} />
           <div className="range-labels"><span>Sketch</span><span>Long journey</span></div>
         </div>
         <div className="slider-control">
           <label htmlFor="tempo">
             Tempo <output>{settings.bpm ?? "auto"}{settings.bpm !== null && <small>BPM</small>}</output>
           </label>
-          <input id="tempo" type="range" min="40" max="200" step="1" value={settings.bpm ?? 100} disabled={settings.bpm === null}
+          <input id="tempo" type="range" min="30" max="300" step="1" value={settings.bpm ?? 100} disabled={settings.bpm === null}
             onChange={(event) => update({ bpm: Number(event.target.value) })} />
           <label className="toggle">
             <input type="checkbox" checked={settings.bpm === null} onChange={(event) => update({ bpm: event.target.checked ? null : 100 })} />

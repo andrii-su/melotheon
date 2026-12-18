@@ -24,7 +24,9 @@ const PAD = 220;
 /** Valence/arousal pad with start and end points, extra axes, presets, and the journey between them. */
 export function EmotionSpectrum() {
   const { settings, update, setEmotion } = useStudioStore();
-  const [target, setTarget] = useState<EmotionTarget>("start");
+  const [selected, setTarget] = useState<EmotionTarget>("start");
+  // With a steady journey only the start point exists, whatever was selected before.
+  const target: EmotionTarget = settings.shape === "steady" ? "start" : selected;
   const pad = useRef<SVGSVGElement>(null);
   const current = target === "start" ? settings.startEmotion : settings.endEmotion;
   const curve = emotionCurve(settings);
@@ -47,7 +49,7 @@ export function EmotionSpectrum() {
     const x = (event.clientX - box.left) / box.width;
     const y = 1 - (event.clientY - box.top) / box.height;
     const distance = (emotion: Emotion) => (emotion.valence - x) ** 2 + (emotion.arousal - y) ** 2;
-    const nearest = distance(settings.startEmotion) <= distance(settings.endEmotion) ? "start" : "end";
+    const nearest = settings.shape === "steady" || distance(settings.startEmotion) <= distance(settings.endEmotion) ? "start" : "end";
     setTarget(nearest);
     pad.current!.setPointerCapture(event.pointerId);
     moveTo(event, nearest);
