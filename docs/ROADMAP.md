@@ -13,14 +13,16 @@
 ## Web MVP
 
 - [ ] Define the first musical workflow and its acceptance criteria.
-- [ ] Finalize MusicPlan timing, instruments, and validation rules.
+- [x] MusicPlan v2: multi-bar arrangements with sections, roles, timbres and a timeline.
+- [ ] Finalize MusicPlan timing, instruments, and validation rules (samples, export).
 - [ ] Select an LLM provider and implement a backend for prompt-to-plan requests.
 - [x] Implement the Strudel/Web Audio adapter and explicit play/stop controls.
 - [x] Connect player state to startup, cancellation, stop, and startup failures.
 - [ ] Validate playback and browser-specific audio behavior manually.
 - [ ] Implement IndexedDB presets and history, including migrations and errors.
 - [x] Add genre multiselect, mood choices, tempo, energy, volume, and player controls.
-- [ ] Add prompt and library interfaces.
+- [x] Add the prompt interface (local keyword parser; LLM adapter without a backend).
+- [ ] Add the library interface.
 - [ ] Validate the full prompt-to-playback workflow in target browsers.
 - [ ] Add CI and integration tests for the implemented workflows.
 
@@ -30,3 +32,14 @@
 - [ ] Review worklet, sample, and backend requirements for the desktop CSP.
 - [ ] Decide how browser and desktop libraries can be transferred.
 - [ ] Configure packaging, release icons, signing, and distribution.
+
+## Generative engine
+
+- [x] Seeded theory, harmony, rhythm, motif mutation and melody.
+- [x] Emotion spectrum, curves and journeys; mapping to musical parameters.
+- [x] Style profiles, weighted blending and crossfades.
+- [x] Song form with tension arc; per-role parts; `compose` → MusicPlan v2.
+- [x] Studio UI: prompt, style mixer, emotion pad, arrangement, timeline.
+- [ ] Listen-test and tune the styles (levels, timbres, drum sounds) by ear.
+- [ ] Endless mode: compose the next arrangement as the current one ends.
+- [ ] Optional AI providers (see docs/huggingface-models.md).

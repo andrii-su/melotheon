@@ -1,26 +1,52 @@
-import { MusicControls } from "./components/MusicControls";
-import { DemoPlayer } from "./components/DemoPlayer";
+import { ArrangementControls } from "./components/ArrangementControls";
+import { EmotionSpectrum } from "./components/EmotionSpectrum";
+import { PromptPanel } from "./components/PromptPanel";
+import { StudioPlayer } from "./components/StudioPlayer";
+import { StyleMixer } from "./components/StyleMixer";
+import { Timeline } from "./components/Timeline";
+import { usePlayerStore } from "./state/player-store";
+import { useComposedPlan } from "./state/use-composed-plan";
+import { usePlayhead } from "./state/use-playhead";
+import { useStudioStore } from "./state/studio-store";
 
 export function App() {
+  const settings = useStudioStore((state) => state.settings);
+  const reset = useStudioStore((state) => state.reset);
+  const { plan, error } = useComposedPlan(settings);
+  const { plan: activePlan, status } = usePlayerStore();
+  const currentBar = usePlayhead(activePlan, status);
+  // The playhead belongs to the playing plan; show it only when that is the one on screen.
+  const timelineBar = activePlan === plan ? currentBar : null;
   return (
     <main className="workspace">
       <header>
         <span className="wordmark">MELOTHEON</span>
-        <span className="badge">Music playground</span>
+        <span className="badge">Generative music studio</span>
       </header>
       <section className="intro" aria-labelledby="welcome-title">
-        <p className="eyebrow">Your next idea starts here</p>
-        <h1 id="welcome-title">A mood. A rhythm.<br />Something of your own.</h1>
+        <p className="eyebrow">Describe a feeling. Hear it unfold.</p>
+        <h1 id="welcome-title">Music that grows,<br />not just loops.</h1>
         <p className="description">
-          Blend a few genres, find the feeling, and shape a loop.
-          A little space to experiment with what comes next.
+          Describe a mood or pick styles, set an emotional journey, and the engine composes an arrangement
+          that builds, drops and evolves. Every seed gives a new variation.
         </p>
+        <button className="text-button" onClick={reset}>Reset everything</button>
       </section>
-      <MusicControls />
-      <DemoPlayer />
+      <div className="studio-grid">
+        <div className="studio-main">
+          <PromptPanel />
+          <StyleMixer />
+          <EmotionSpectrum />
+          <ArrangementControls />
+          {plan && <Timeline plan={plan} currentBar={timelineBar} />}
+        </div>
+        <aside className="studio-side">
+          <StudioPlayer plan={plan} error={error} currentBar={currentBar} />
+        </aside>
+      </div>
       <footer>
-        <span>Web Audio · Strudel</span>
-        <span>Prompt generation and your local library are coming next.</span>
+        <span>Web Audio · Strudel · seeded generative engine</span>
+        <span>Local keyword prompts; LLM and model providers plug in later.</span>
       </footer>
     </main>
   );

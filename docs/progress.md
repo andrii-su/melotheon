@@ -22,7 +22,10 @@ evolves over time (theory, styles, emotions, prompts, sections, UI).
 - PR 6 (#18): Hugging Face research, `docs/huggingface-models.md`.
 - PR 2 (#19): emotion model (`emotion.ts`) and styles (`styles.ts`).
 - PR 3 (#20): form, parts, arranger, MusicPlan v2 and Strudel v2 rendering.
-- PR 4: prompt parser, interpreter contract, LLM adapter, PromptPlanGenerator.
+- PR 4 (#21): prompt parser, interpreter contract, LLM adapter, PromptPlanGenerator.
+- Review fixes on #20 (fuzzed 900 requests): muted roles, style labels, mix normalisation, chord stabilising.
+- Perf fix on #20: per-bar `cat()` instead of long `<…>` (scheduler lag 1.1 s → ~1 ms).
+- PR 5: studio UI (prompt, style mixer, emotion pad, arrangement, timeline, playhead); v1 composer UI removed.
 
 ## Next
 
