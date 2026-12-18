@@ -157,6 +157,24 @@ describe("harmony over the piece", () => {
       }
     });
 
+    const house: CompositionRequest = { ...ambient, seed: "b2", styles: [{ at: 0, mix: { house: 1 } }] };
+
+    it("fills and lifts the filter into the bar after a break", () => {
+      const plan = compose(house);
+      const snare = plan.tracks.find((track) => track.role === "snare")!;
+      const pitched = plan.tracks.filter((track) => !["kick", "snare", "hat"].includes(track.role));
+      for (const section of plan.sections.filter((entry) => entry.kind === "break")) {
+        const last = section.startBar + section.bars - 1;
+        expect(snare.bars[last].events.some((event) => event.step >= 12)).toBe(true);
+        for (const track of pitched) expect(track.bars[last].cutoff).toBeGreaterThan(track.bars[section.startBar].cutoff);
+      }
+      expect(pitched.length).toBeGreaterThan(0);
+    });
+
+    it("skips the fill when the user switched the snare off", () => {
+      expect(compose({ ...house, roles: { snare: 0 } }).tracks.some((track) => track.role === "snare")).toBe(false);
+    });
+
     it("never brings back a role the user switched off", () => {
       const plan = compose({ ...ambient, roles: { hat: 0, bass: 0, kick: 0, snare: 0 } });
       expect(plan.tracks.map((track) => track.role).filter((role) => rhythmRoles.includes(role))).toEqual([]);

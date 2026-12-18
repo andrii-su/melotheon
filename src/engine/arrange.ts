@@ -276,13 +276,20 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
       key: plan.key, slots: chordSlots(plan.progression, barInSection, state.style.harmonicRhythm, state.section),
       params: state.params, style: state.style,
       isSectionEnd: barInSection === state.section.bars - 1, isBuild: state.section.kind === "build",
+      isBreak: state.section.kind === "break",
     };
+    const fills = context.isBreak && context.isSectionEnd && state.style.roles.snare > 0 && (request.roles?.snare ?? 1) > 0;
+    // The fill is bar-local: the phrase's own roles stay as chosen.
+    const playing = fills ? new Set([...active, "snare" as const]) : active;
+    // A break opens its filter towards the next section, like a riser.
+    const riser = context.isBreak ? 0.7 + 0.6 * (state.section.bars <= 1 ? 1 : barInSection / (state.section.bars - 1)) : 1;
     const phraseBar = plan.phrase[barInSection];
     for (const role of roles) {
-      const events = active.has(role)
+      const events = playing.has(role)
         ? roleEvents(role, rng.fork(`bar-${bar}-${role}`), context, phraseBar, plan, voicings, arp)
         : [];
-      const cutoff = state.params.cutoff * overall.timbres[role].brightness * (0.5 + state.arc.energy);
+      const lift = drumRoleSet.has(role) ? 1 : riser;
+      const cutoff = state.params.cutoff * overall.timbres[role].brightness * (0.5 + state.arc.energy) * lift;
       (bars[role] ??= []).push({ events: events.map((event) => ({ ...event, pitches: [...event.pitches] })), level: state.params.loudness, cutoff: Math.round(Math.min(18000, Math.max(80, cutoff))) });
     }
     timeline.push({

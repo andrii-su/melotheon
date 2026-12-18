@@ -28,6 +28,8 @@ export interface BarContext {
   readonly isSectionEnd: boolean;
   /** True when the bar's section is a build. */
   readonly isBuild: boolean;
+  /** True when the bar's section is a break; its last bar fills into the next section. */
+  readonly isBreak: boolean;
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
@@ -63,6 +65,12 @@ export function drumPart(rng: Rng, context: BarContext, role: DrumRole): NoteEve
       step: 8 + index, length: 1, pitches: [drumPitch.snare], velocity: 0.45 + 0.07 * index,
     }));
     return normalizeEvents([...events.filter((event) => event.step < 8), ...roll]);
+  }
+  if (role === "snare" && context.isBreak && context.isSectionEnd) {
+    const fill = Array.from({ length: 4 }, (_, index) => ({
+      step: 12 + index, length: 1, pitches: [drumPitch.snare], velocity: 0.4 + 0.12 * index,
+    }));
+    return normalizeEvents([...events.filter((event) => event.step < 12), ...fill]);
   }
   return normalizeEvents(events);
 }
