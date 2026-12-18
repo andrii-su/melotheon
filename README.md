@@ -132,19 +132,44 @@ time; nobody has listened to the output yet.
 1. **Prompt:** describe the music ("calm dreamy ambient that slowly builds,
    then energetic house", "сумний лоуфай з трохи джазу, без барабанів").
    Interpreting fills the controls below and lists the recognised terms.
-2. **Style mix:** weights for Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
-   Cinematic, Drum & Bass, Heavy Metal, Thrash and Doom; optionally crossfade
-   to a different end mix. The metal styles play palm-muted power-chord riffs
+2. **Genre map:** Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
+   Cinematic, Drum & Bass, Heavy Metal, Thrash and Doom are stars on a map
+   (left to right: slower to faster; bottom to top: calmer to more energetic),
+   coloured by family. Tap a spot to hold the mix of the nearest stars, or
+   draw a path: the piece travels along it from start to end, and a dot
+   follows playback with the mix it is playing ("Lo-fi 60% · House 40%").
+   Drag a point to move it; Undo and Clear path undo edits. Keyboard: arrows
+   move the cursor, Enter adds a point, Tab reaches points (arrows move,
+   Delete removes). "Exact mix" lists each point's mix. The metal styles play palm-muted power-chord riffs
    on distorted guitar over an acoustic kit (prompts: "heavy metal", "thrash
    metal", "doom metal", "метал", "треш", "дум метал"; angry prompts without a
    style default to Heavy Metal).
+2. **Style mix:** weights for Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
+   Cinematic, Drum & Bass, Heavy Metal, Thrash, Doom, Hip hop (boom bap),
+   Trap, Drill, Pop, Deathcore, Phonk, Funk and Reggaeton; optionally
+   crossfade to a different end mix. The metal styles play palm-muted
+   power-chord riffs on distorted guitar over an acoustic kit (prompts: "heavy
+   metal", "thrash metal", "doom metal", "метал", "треш", "дум метал"; angry
+   prompts without a style default to Heavy Metal). Deathcore is tuned lower,
+   with blast beats in drops and half-time breakdowns. Trap, drill and phonk
+   roll their hi-hats and slide their 808 bass; phonk adds a cowbell line,
+   funk a clavinet and syncopated bass, reggaeton the dembow rhythm. Hip hop
+   and rap are instrumental beats (prompts: "rap", "реп", "хіп хоп", "trap",
+   "трап", "drill", "дріл", "поп", "дезкор", "фонк", "фанк", "регетон").
 3. **Emotion spectrum:** drag the start (S) and end (E) points on the
    valence/arousal pad, adjust tension, brightness and density, and choose
    the journey (hold, glide, rise to a climax, swing, go and come back).
 4. **Arrangement:** length in bars, tempo (auto from style and emotion, or
    fixed), volume, seed and **New variation**, and per-instrument emphasis
    (auto → more → off).
-5. **Timeline:** sections, energy and tension curves, instrument activity and
+5. **Effects and mix:** per instrument an effect preset (Dry, Atmosphere,
+   Overdrive, Lo-fi tape, Telephone, Wide) with an amount, volume, mute and
+   solo. Styles bring defaults (metal guitars overdriven, ambient pads in
+   reverb, lo-fi on tape); "Reset to style" drops your change. Everything
+   applies live while playing and never changes the composition. Presets
+   keep the instrument's level, and a soft clipper on the master keeps loud
+   settings from clipping.
+6. **Timeline:** sections, energy and tension curves, instrument activity and
    per-bar chord, mode, style and motif changes; a playhead follows playback.
 
 Play composes the current settings; while playing, changed settings can be
@@ -156,8 +181,8 @@ the last bar, and the next cycle follows. The arrangement loops at the end, unle
 continuation that starts where the emotional journey ended and the previous
 cycle's key. Cycles are grouped into chapters of four with an arc (rising,
 building, peak, settling) that steers energy, tension and density; each new
-chapter moves the style mix to a related genre (lo-fi → jazz or house, house
-→ techno or synthwave, metal → thrash or doom …) and may change key by a
+chapter moves the style mix to a related genre (lo-fi → jazz, house or hip hop,
+trap → drill or phonk, metal → thrash, doom or deathcore …) and may change key by a
 fourth or fifth, while cycles inside a chapter only add a touch of colour.
 The next arrangement is composed shortly before the current one ends and
 starts exactly on its last bar line, without stopping the audio.

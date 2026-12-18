@@ -56,6 +56,25 @@ attack and release of the timbre envelope; drum sounds are one-shots without a
 note (`s("[bassdrum1@1 ~@3 …]")`). Catalogue gains match each sound's loudness
 to the synth it replaces.
 
+Effects are live and playback-only. `engine/effects.ts` defines presets, how
+an amount interpolates them from neutral, style defaults, and strips (user
+overrides over defaults, mute and solo). `compose()` writes the style's
+default effect on each track (`track.effect`), and the live mix follows the
+plan that is playing, so an endless chapter's defaults change exactly at its
+hand-over. The studio settings keep only the user's overrides (`mixer`). `live-mix.ts` holds the resolved values; every v2
+track reads them through Strudel `signal()` at query time (`postgain`, `room`,
+`delay`, `distort`, `shape`, `crush`, `hpf`, `phaser`, `pan`, and the bar's
+`lpf` scaled), so a change is heard at the next scheduler tick. Neutral
+effects are left `undefined`, because superdough adds an audio node for every
+defined control. Each role plays on its own orbit, since reverb and delay are
+per orbit; the reverb size does not follow the amount, because superdough
+rebuilds an orbit's reverb whenever its size changes. Postgain takes back the
+waveshaper's small-signal boost, so presets keep the instrument's level.
+After superdough's output, `limiter.ts` adds a soft clipper (unchanged below
+0.8, never reaching full scale). A DynamicsCompressor was tried first: its
+transients reached 1.16 and its automatic makeup gain made every track
+louder and pump.
+
 ## Generative engine (`src/engine/`)
 
 Pure, seeded TypeScript; every random choice goes through `createRng(seed)`
@@ -67,6 +86,29 @@ and per-decision forks, so equal requests give equal plans.
 - `emotion`: five-axis spectrum (valence, arousal, tension, brightness,
   density), keyframed curves and journeys, mapping to musical parameters.
 - `styles`: genre profiles, weighted blending, crossfading style timelines.
+- `genre-map`: the 2D genre map behind the UI. Stars sit at x = typical tempo
+  and y = energy (0.4 × drum level + 0.35 × heaviness of the instruments +
+  0.25 × density, min–max normalised), pushed apart deterministically.
+  `mixAtPoint` mixes the three nearest stars by inverse distance (a point on
+  a star is 100% that star); `simplifyPath` reduces a drawn stroke to at most
+  16 keyframes (Ramer–Douglas–Peucker, endpoints kept) and `pathTimeline`
+  turns them into a style timeline, each segment's share of the piece equal
+  to its share of the path's length; it adds samples between keyframes (up
+  to 16) so the music passes through the stars the path crosses, matching
+  the playback dot. `StudioSettings.stylePath` holds the
+  drawn path; prompts and endless evolution clear it. The mood's tempo is
+  clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`).
+  Optional profile fields add rhythm the sixteen-step patterns cannot hold:
+  `hatRolls` (off-beat hats become 2–4 hit rolls, carried as `roll` on note
+  events and written `[80 80 80]@1` in mini-notation), `sectionDrums`
+  (patterns per section kind, e.g. deathcore blasts in drops; styles without
+  one contribute their base pattern to the blend), `tuning` (lowers bass and
+  power chords) and the `slide` (808: on the kick, every third note slides an
+  octave up and back via `glide`, rendered as a superdough pitch envelope)
+  and `funk` bass styles. A style without these fields draws no extra
+  randomness, so the older styles compose the same plans as before. A sound
+  may declare `maxPitch` (its soundfont's top zone); the renderer folds
+  higher notes down by octaves so the sample still loads.
 - `form`: sections and their energy/tension arc. Breaks last two or four
   bars; every phrase keeps a rhythm role and a second instrument
   (`activeRoles` in `arrange`), and a break ends with a snare fill while

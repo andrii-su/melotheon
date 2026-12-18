@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MusicPlanV2Schema } from "../domain/music-plan";
 import { compose, rhythmRoles, type CompositionRequest } from "./arrange";
 import { createJourney, emotionPresets } from "./emotion";
+import { styleProfiles } from "./styles";
 
 const request: CompositionRequest = {
   seed: "test",
@@ -47,6 +48,23 @@ describe("compose", () => {
     const plan = compose(request);
     expect(plan.timeline[0].style).toBe("Lo-fi");
     expect(plan.timeline[47].style).toBe("House");
+  });
+
+  it("keeps the mood's tempo within the blended genres' range", () => {
+    for (const mix of [{ house: 1 }, { techno: 1 }, { lofi: 1, ambient: 1 }, { dnb: 1, doom: 1 }]) {
+      const range = { min: 0, max: 0 };
+      const total = Object.values(mix).reduce((sum, weight) => sum + weight, 0);
+      for (const [id, weight] of Object.entries(mix) as [keyof typeof styleProfiles, number][]) {
+        range.min += (weight / total) * styleProfiles[id].bpm.min;
+        range.max += (weight / total) * styleProfiles[id].bpm.max;
+      }
+      for (const emotion of [emotionPresets.energetic, emotionPresets.calm, emotionPresets.angry]) {
+        const { bpm } = compose({ ...request, styles: [{ at: 0, mix }], emotion: [{ at: 0, emotion }] });
+        expect(bpm, JSON.stringify(mix)).toBeGreaterThanOrEqual(Math.floor(range.min));
+        expect(bpm, JSON.stringify(mix)).toBeLessThanOrEqual(Math.ceil(range.max));
+      }
+    }
+    expect(compose({ ...request, styles: [{ at: 0, mix: { house: 1 } }], bpm: 90 }).bpm).toBe(90);
   });
 
   it("derives tempo from style and emotion unless fixed", () => {
@@ -137,6 +155,12 @@ describe("harmony over the piece", () => {
     const plan = compose(request);
     expect(plan.timeline.every((bar) => typeof bar.key === "string")).toBe(true);
     expect(plan.timeline[0].key).toBe(plan.key);
+  });
+
+  it("puts the style's default effect on its tracks", () => {
+    const plan = compose({ ...request, styles: [{ at: 0, mix: { metal: 1 } }] });
+    expect(plan.tracks.find((track) => track.role === "chords")?.effect).toEqual({ preset: "overdrive", amount: 0.7 });
+    expect(plan.tracks.find((track) => track.role === "kick")?.effect).toBeUndefined();
   });
 
   describe("breaks", () => {

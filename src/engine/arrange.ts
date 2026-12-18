@@ -8,6 +8,7 @@
  * theirs) and an evolved motif. Per phrase it decides which roles play. The
  * same request always yields the same plan.
  */
+import { styleEffectDefaults } from "./effects";
 import { z } from "zod";
 import {
   MusicPlanV2Schema, type MusicBar, type MusicPlanV2, type MusicTrackV2, type TimelineBar,
@@ -226,7 +227,10 @@ function roleEvents(role: Role, rng: Rng, context: BarContext, phraseBar: Phrase
 function tempo(request: CompositionRequest, opening: BarState): number {
   if (request.bpm !== undefined) return request.bpm;
   const damped = 1 + (opening.params.tempoFactor - 1) * 0.5;
-  return Math.min(300, Math.max(30, Math.round(opening.style.bpm * damped)));
+  // The mood moves the tempo, but within the genres' own range, so a calm house track is still house.
+  const { min, max } = opening.style.bpmRange;
+  const moved = Math.min(Math.floor(max), Math.max(Math.ceil(min), Math.round(opening.style.bpm * damped)));
+  return Math.min(300, Math.max(30, moved));
 }
 
 function styleLabel(mix: StyleMix): string {
@@ -262,7 +266,9 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
   const tonic = request.tonic ?? rng.fork("key").int(0, 11);
   const plans = planSections(rng.fork("sections"), sections, states, tonic);
   const arp = rng.fork("arp").pick<ArpDirection>(["up", "down", "upDown"]);
-  const overall = blendStyles(averageMix(states));
+  const overallMix = averageMix(states);
+  const overall = blendStyles(overallMix);
+  const effects = styleEffectDefaults(overallMix);
   const bars: Partial<Record<Role, MusicBar[]>> = {};
   const voicings: Voicings = { pad: [], chords: [] };
   const timeline: TimelineBar[] = [];
@@ -275,7 +281,7 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
     const context: BarContext = {
       key: plan.key, slots: chordSlots(plan.progression, barInSection, state.style.harmonicRhythm, state.section),
       params: state.params, style: state.style,
-      isSectionEnd: barInSection === state.section.bars - 1, isBuild: state.section.kind === "build",
+      isSectionEnd: barInSection === state.section.bars - 1, isBuild: state.section.kind === "build", section: state.section.kind,
       isBreak: state.section.kind === "break",
     };
     const fills = context.isBreak && context.isSectionEnd && state.style.roles.snare > 0 && (request.roles?.snare ?? 1) > 0;
@@ -305,7 +311,8 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
       const { brightness: _unused, sound, ...synth } = overall.timbres[role];
       const timbre = sound !== undefined && request.instruments !== "synth" ? { ...synth, sound } : synth;
       const gain = Math.min(1, roleGains[role] * overall.levels[role] * request.volume);
-      return { id: role, role, timbre, gain, bars: bars[role]! };
+      const effect = effects[role];
+      return { id: role, role, timbre, gain, bars: bars[role]!, ...(effect ? { effect: { ...effect } } : {}) };
     });
   const opening = plans[0].key;
   return MusicPlanV2Schema.parse({

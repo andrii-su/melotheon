@@ -19,9 +19,13 @@ export interface SoundInfo {
   readonly gain: number;
   /** Sample or soundfont variant (Strudel's `n`). */
   readonly variant: number;
+  /** Highest MIDI pitch the soundfont has a zone for; higher notes are folded down by octaves. */
+  readonly maxPitch?: number;
 }
 
-const pitched = (gain = 1, variant = 0): SoundInfo => ({ kind: "pitched", gain, variant });
+const pitched = (gain = 1, variant = 0, maxPitch?: number): SoundInfo => (
+  { kind: "pitched", gain, variant, ...(maxPitch === undefined ? {} : { maxPitch }) }
+);
 const drum = (gain = 1, variant = 0): SoundInfo => ({ kind: "drum", gain, variant });
 
 /**
@@ -40,6 +44,7 @@ export const soundCatalog = {
   gm_drawbar_organ: pitched(1.9),
   gm_vibraphone: pitched(1.2),
   gm_music_box: pitched(1.3),
+  gm_clavinet: pitched(0.86),
   // Guitars and basses.
   gm_acoustic_guitar_nylon: pitched(1.5),
   gm_electric_guitar_clean: pitched(1.1),
@@ -64,6 +69,9 @@ export const soundCatalog = {
   gm_tenor_sax: pitched(2.1),
   gm_alto_sax: pitched(2),
   sax: pitched(3.2),
+  // Pitched percussion.
+  // Its soundfont has no zone above MIDI 90 (measured: loading 91 fails).
+  gm_agogo: pitched(3.2, 0, 90),
   // Drum machines.
   RolandTR909_bd: drum(0.33), RolandTR909_sd: drum(0.25), RolandTR909_hh: drum(0.44),
   RolandTR808_bd: drum(1.3), RolandTR808_sd: drum(0.34), RolandTR808_hh: drum(1.4),

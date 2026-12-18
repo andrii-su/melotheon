@@ -10,4 +10,8 @@ export interface NoteEvent {
   readonly pitches: readonly number[];
   /** 0–1 loudness relative to the track gain. */
   readonly velocity: number;
+  /** Play the event as this many equal hits within its span (hi-hat rolls). */
+  readonly roll?: 2 | 3 | 4;
+  /** Semitones away from its pitch the note starts, sliding to the pitch (808 glides). */
+  readonly glide?: number;
 }

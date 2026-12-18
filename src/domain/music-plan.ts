@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { effectPresetIds } from "../engine/effects";
 import { sectionKinds } from "../engine/form";
 import { roles, waveforms } from "../engine/styles";
 import { soundIds } from "../engine/instruments";
@@ -33,6 +34,10 @@ export const NoteEventSchema = z.strictObject({
   length: z.number().int().min(1).max(16),
   pitches: z.array(midi).min(1).max(6),
   velocity: unit,
+  /** Equal hits within the event's span (hi-hat rolls). */
+  roll: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  /** Semitones away from its pitch the note starts, sliding to it. */
+  glide: z.number().int().min(-12).max(12).optional(),
 }).refine((event) => event.step + event.length <= 16, { message: "Events must end within their bar" });
 
 /** One bar of one track: events (sorted, non-overlapping), level and filter cutoff. */
@@ -60,6 +65,8 @@ export const TrackV2Schema = z.strictObject({
   id: z.string().trim().min(1).max(80),
   role: z.enum(roles),
   timbre: TimbreSchema,
+  /** The style's default effect for this role; the mixer starts from it. */
+  effect: z.strictObject({ preset: z.enum(effectPresetIds), amount: z.number().min(0).max(1) }).optional(),
   gain: unit,
   bars: z.array(BarSchema).min(1).max(256),
 });

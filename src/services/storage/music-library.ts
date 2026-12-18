@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MusicPlanSchema } from "../../domain/music-plan";
+import { MixerOverridesSchema } from "../../engine/effects";
 
 // Fixed millisecond precision (the `Date.prototype.toISOString` format) makes
 // string order equal to time order; sorting and history trimming rely on it.
@@ -10,6 +11,8 @@ export const PresetSchema = z.strictObject({
   id: RecordIdSchema,
   name: z.string().trim().min(1).max(120),
   plan: MusicPlanSchema,
+  /** Per-instrument mixer changes; absent only in records written before mixers existed. */
+  mixer: MixerOverridesSchema.optional(),
   createdAt: TimestampSchema,
   updatedAt: TimestampSchema,
 });

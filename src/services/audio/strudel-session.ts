@@ -1,7 +1,11 @@
-import { initStrudel, initAudio, note, s, stack, cat, hush, type Pattern } from "@strudel/web";
+import {
+  initStrudel, initAudio, note, s, stack, cat, hush, signal, getSuperdoughAudioController, type Pattern,
+} from "@strudel/web";
 import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan, StrudelSession } from "./strudel-audio-engine";
 import type { CompiledTrackV2 } from "./strudel-patterns";
+import { connectMasterLimiter } from "./limiter";
+import { liveControlNames, liveControls, liveCutoff, orbitOf } from "./live-mix";
 import { loadSounds } from "./strudel-sounds";
 
 let sharedSession: Promise<StrudelSession> | undefined;
@@ -16,6 +20,21 @@ const SIMPLIFY_DELAY_MS = 1000;
 /** How early, and how often, to watch the scheduler for the tick before a tempo change. */
 const TEMPO_WATCH_LEAD_MS = 600;
 const TEMPO_POLL_MS = 15;
+/** How long an 808 glide takes to reach its note. */
+const GLIDE_SECONDS = 0.12;
+
+/** The bar's low-pass cutoff, shaped live by the role's effect preset. */
+function cutoffPattern(track: CompiledTrackV2, cutoff: number): Pattern {
+  return signal(() => liveCutoff(track.role, cutoff));
+}
+
+/** Route a track to its role's orbit and read the role's mixer values live (see `live-mix`). */
+function withLiveMix(pattern: Pattern, track: CompiledTrackV2, cps: number): Pattern {
+  return liveControlNames.reduce(
+    (result, name) => result[name](signal(() => liveControls(track.role, cps)[name])),
+    pattern.orbit(orbitOf(track.role)),
+  );
+}
 
 /** One v2 track as a pattern: its sampled sound when ready, otherwise its synth voice. */
 function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Pattern {
@@ -23,10 +42,14 @@ function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Patt
   const { attack, decay, sustain, release } = track.envelope;
   if (sound?.kind === "drum") {
     // One-shots without a note play at their recorded pitch; the synth envelope would cut their tails.
-    const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(bar.cutoff));
+    const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff)));
     return cat(...bars).n(sound.variant).gain(track.gain * sound.gain);
   }
-  const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(bar.cutoff));
+  const bars = track.bars.map((bar) => {
+    const pattern = note(bar.notes).velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff));
+    // A pitch envelope that starts `glide` semitones away and settles on the note (psustain 0 anchors it there).
+    return bar.glide === undefined ? pattern : pattern.penv(bar.glide).pattack(0.001).pdecay(GLIDE_SECONDS).psustain(0);
+  });
   if (sound) {
     // Recorded instruments carry their own decay; keep only the attack and release shaping.
     return cat(...bars).s(sound.name).n(sound.variant).gain(track.gain * sound.gain).attack(attack).release(release);
@@ -38,7 +61,7 @@ function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Patt
 function buildPattern(plan: CompiledPlan, ready: ReadonlySet<SoundId>): Pattern {
   const patterns = plan.tracks.map((track) => {
     if (!("bars" in track)) return note(track.notes).s(track.instrument).gain(track.gain);
-    const pattern = trackPattern(track, ready);
+    const pattern = withLiveMix(trackPattern(track, ready), track, plan.cps);
     // Swing delays the second sixteenth of each eighth-note slice.
     return plan.swing ? pattern.swingBy(plan.swing / 3, 8) : pattern;
   });
@@ -74,6 +97,8 @@ export function createStrudelSession(): Promise<StrudelSession> {
   sharedSession = (async () => {
     const [repl] = await Promise.all([initStrudel({ audioContext: context }), resumed]);
     await initAudio();
+    // Loud presets (Overdrive, many layers at high volume) compress and soft-clip instead of clipping.
+    connectMasterLimiter(context, getSuperdoughAudioController().output.destinationGain);
     let latest: Segment | undefined;
     /** Rejects the sound loads still awaited by superseded starts and continuations. */
     const cancels = new Set<() => void>();

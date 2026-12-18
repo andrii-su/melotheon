@@ -63,6 +63,20 @@ describe("IndexedDbMusicLibrary", () => {
     expect((await library.listPresets()).map((item) => item.id)).toEqual(["new", "old"]);
   });
 
+  it("stores a preset's mixer", async () => {
+    await library.savePreset(preset("mixed", { mixer: { lead: { preset: "tape", amount: 0.4 } } }));
+    expect((await library.listPresets())[0].mixer).toEqual({ lead: { preset: "tape", amount: 0.4 } });
+  });
+
+  it("migrates presets saved before mixers", async () => {
+    const old = await openDatabase(factory, LIBRARY_DATABASE, LIBRARY_MIGRATIONS.slice(0, 1));
+    await runTransaction(old, LIBRARY_STORES.presets, "readwrite", (transaction) => {
+      transaction.objectStore(LIBRARY_STORES.presets).put(preset("before"));
+    });
+    old.close();
+    expect(await library.listPresets()).toEqual([{ ...preset("before"), mixer: {} }]);
+  });
+
   it("replaces a preset saved again with the same id", async () => {
     await library.savePreset(preset("a"));
     await library.savePreset(preset("a", { name: "Renamed", updatedAt: at(5) }));
@@ -148,7 +162,7 @@ describe("IndexedDbMusicLibrary", () => {
     await library.savePreset(preset("a"));
     const next: Migration[] = [...LIBRARY_MIGRATIONS, (database) => { database.createObjectStore("extra"); }];
     const upgraded = await openDatabase(factory, LIBRARY_DATABASE, next);
-    expect(upgraded.version).toBe(2);
+    expect(upgraded.version).toBe(LIBRARY_MIGRATIONS.length + 1);
     upgraded.close();
     // This build is now older than the stored schema.
     await expect(library.listPresets()).rejects.toMatchObject({ kind: "newer-version" });

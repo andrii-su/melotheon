@@ -63,16 +63,24 @@ export function flowShape(rng: Rng, point: FlowPoint): JourneyShape {
  */
 export const styleNeighbours: Readonly<Record<StyleId, readonly StyleId[]>> = {
   ambient: ["cinematic", "lofi"],
-  lofi: ["jazz", "ambient", "house"],
-  house: ["techno", "lofi", "synthwave"],
+  lofi: ["jazz", "ambient", "house", "hiphop"],
+  house: ["techno", "lofi", "synthwave", "pop"],
   techno: ["house", "dnb", "synthwave"],
-  synthwave: ["house", "cinematic", "metal"],
-  jazz: ["lofi", "cinematic"],
+  synthwave: ["house", "cinematic", "metal", "phonk"],
+  jazz: ["lofi", "cinematic", "funk"],
   cinematic: ["ambient", "doom", "synthwave"],
   dnb: ["techno", "thrash"],
-  metal: ["thrash", "doom", "synthwave"],
-  thrash: ["metal", "dnb"],
+  metal: ["thrash", "doom", "synthwave", "deathcore"],
+  thrash: ["metal", "dnb", "deathcore"],
   doom: ["metal", "cinematic"],
+  hiphop: ["lofi", "jazz", "trap", "funk"],
+  trap: ["hiphop", "drill", "phonk"],
+  drill: ["trap", "phonk"],
+  pop: ["synthwave", "house", "reggaeton", "funk"],
+  deathcore: ["metal", "thrash", "doom"],
+  phonk: ["trap", "drill", "synthwave"],
+  funk: ["jazz", "hiphop", "pop", "house"],
+  reggaeton: ["pop", "trap", "house"],
 };
 
 /**
