@@ -31,6 +31,8 @@ export interface StudioSettings {
   readonly volume: number;
   readonly roles: Partial<Record<Role, number>>;
   readonly title: string | null;
+  /** Sampled instruments where styles define them, or synth only. */
+  readonly instruments: "sampled" | "synth";
 }
 
 /** Initial studio settings. */
@@ -49,6 +51,7 @@ export const defaultStudioSettings: StudioSettings = {
   volume: 0.65,
   roles: {},
   title: null,
+  instruments: "sampled",
 };
 
 /** True when a mix has at least one positive weight. */
@@ -83,6 +86,7 @@ export function toCompositionRequest(settings: StudioSettings): CompositionReque
     tonic: settings.tonic ?? undefined,
     volume: settings.volume,
     roles,
+    instruments: settings.instruments,
   };
 }
 

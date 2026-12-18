@@ -19,6 +19,7 @@
     "desktop:build": "tauri build --no-bundle"
   },
   "dependencies": {
+    "@strudel/soundfonts": "1.3.0",
     "@strudel/web": "^1.0.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

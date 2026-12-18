@@ -8,6 +8,7 @@
  * mixes over time ({@link mixAt}) therefore moves smoothly between genres.
  */
 import { z } from "zod";
+import type { SoundId } from "./instruments";
 import { parsePattern } from "./rhythm";
 import { modesByBrightness, type ModeName } from "./theory";
 
@@ -25,9 +26,12 @@ export const waveforms = ["sine", "triangle", "sawtooth", "square", "white", "pi
 /** One built-in sound source. */
 export type Waveform = typeof waveforms[number];
 
-/** Synth voice settings: source, envelope (seconds; sustain is a level) and filter. */
+/** Voice settings: source, envelope (seconds; sustain is a level) and filter. */
 export interface Timbre {
+  /** Synth source; also the fallback when `sound` cannot load. */
   readonly waveform: Waveform;
+  /** Sampled instrument to prefer over the synth waveform. */
+  readonly sound?: SoundId;
   readonly attack: number;
   readonly decay: number;
   readonly sustain: number;
@@ -69,6 +73,8 @@ export interface StyleProfile {
   /** 0–1 presence weight per role; 0 means never used. */
   readonly roles: Readonly<Record<Role, number>>;
   readonly timbres: Readonly<Record<Role, Timbre>>;
+  /** Sampled instrument per role; roles without one play their synth timbre. */
+  readonly sounds: Partial<Record<Role, SoundId>>;
   readonly bassStyle: BassStyle;
   readonly chordStyle: ChordStyle;
 }
@@ -105,6 +111,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     density: 0.2, syncopation: 0.1, stepwise: 0.8,
     roles: { kick: 0, snare: 0, hat: 0.2, bass: 0.5, pad: 1, chords: 0.3, arp: 0.6, lead: 0.5 },
     timbres: timbres({ lead: tone("sine", 0.2, 0.5, 0.7, 1.5, 0.7), arp: tone("sine", 0.01, 0.3, 0.2, 0.8, 0.8) }),
+    sounds: { hat: "hihat", bass: "gm_cello", pad: "gm_pad_halo", chords: "piano", arp: "gm_music_box", lead: "gm_flute" },
     bassStyle: "root", chordStyle: "sustain",
   },
   lofi: {
@@ -115,6 +122,10 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     density: 0.45, syncopation: 0.4, stepwise: 0.65,
     roles: { kick: 1, snare: 1, hat: 0.9, bass: 1, pad: 0.3, chords: 1, arp: 0.2, lead: 0.7 },
     timbres: timbres({ chords: tone("triangle", 0.02, 0.4, 0.5, 0.4, 0.5), lead: tone("sine", 0.02, 0.3, 0.6, 0.4, 0.6) }),
+    sounds: {
+      kick: "AkaiMPC60_bd", snare: "AkaiMPC60_sd", hat: "AkaiMPC60_hh", bass: "gm_electric_bass_finger",
+      pad: "gm_pad_warm", chords: "gm_epiano1", arp: "gm_vibraphone", lead: "piano",
+    },
     bassStyle: "root", chordStyle: "sustain",
   },
   house: {
@@ -125,6 +136,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     density: 0.6, syncopation: 0.55, stepwise: 0.5,
     roles: { kick: 1, snare: 0.9, hat: 1, bass: 1, pad: 0.5, chords: 1, arp: 0.4, lead: 0.5 },
     timbres: timbres({ chords: tone("square", 0.005, 0.15, 0.1, 0.1, 0.7), bass: tone("sawtooth", 0.005, 0.2, 0.4, 0.05, 0.3) }),
+    sounds: { kick: "RolandTR909_bd", snare: "RolandTR909_sd", hat: "RolandTR909_hh", bass: "gm_synth_bass_1", chords: "piano" },
     bassStyle: "offbeat", chordStyle: "offbeat",
   },
   techno: {
@@ -135,6 +147,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     density: 0.65, syncopation: 0.45, stepwise: 0.4,
     roles: { kick: 1, snare: 0.6, hat: 1, bass: 1, pad: 0.4, chords: 0.3, arp: 1, lead: 0.2 },
     timbres: timbres({ arp: tone("sawtooth", 0.002, 0.1, 0.1, 0.05, 0.6), bass: tone("sawtooth", 0.002, 0.15, 0.3, 0.05, 0.25) }),
+    sounds: { kick: "RolandTR909_bd", snare: "RolandTR909_sd", hat: "RolandTR909_hh" },
     bassStyle: "pulse", chordStyle: "stab",
   },
   synthwave: {
@@ -148,6 +161,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
       lead: tone("sawtooth", 0.02, 0.3, 0.7, 0.4, 0.8), bass: tone("sawtooth", 0.003, 0.15, 0.5, 0.05, 0.35),
       arp: tone("sawtooth", 0.003, 0.1, 0.2, 0.1, 0.7),
     }),
+    sounds: { kick: "LinnDrum_bd", snare: "LinnDrum_sd", hat: "LinnDrum_hh", pad: "gm_synth_strings_1" },
     bassStyle: "pulse", chordStyle: "sustain",
   },
   jazz: {
@@ -158,6 +172,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     density: 0.55, syncopation: 0.6, stepwise: 0.55,
     roles: { kick: 0.6, snare: 0.7, hat: 1, bass: 1, pad: 0, chords: 1, arp: 0, lead: 1 },
     timbres: timbres({ chords: tone("sine", 0.01, 0.3, 0.3, 0.3, 0.6), lead: tone("triangle", 0.01, 0.2, 0.6, 0.2, 0.8) }),
+    sounds: { kick: "bassdrum1", snare: "AkaiMPC60_sd", hat: "AkaiMPC60_rd", bass: "gm_acoustic_bass", chords: "piano", lead: "sax" },
     bassStyle: "walking", chordStyle: "stab",
   },
   cinematic: {
@@ -168,6 +183,10 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     density: 0.4, syncopation: 0.15, stepwise: 0.7,
     roles: { kick: 0.7, snare: 0.4, hat: 0, bass: 0.9, pad: 1, chords: 0.6, arp: 0.7, lead: 0.9 },
     timbres: timbres({ kick: tone("sine", 0.001, 0.4, 0, 0.2, 0.15), lead: tone("sawtooth", 0.15, 0.4, 0.8, 0.8, 0.5) }),
+    sounds: {
+      kick: "timpani", snare: "tom_stick", bass: "gm_cello", pad: "gm_string_ensemble_1",
+      chords: "piano", arp: "gm_vibraphone", lead: "gm_french_horn",
+    },
     bassStyle: "octave", chordStyle: "sustain",
   },
   dnb: {
@@ -178,6 +197,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     density: 0.5, syncopation: 0.5, stepwise: 0.6,
     roles: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0.8, chords: 0.2, arp: 0.3, lead: 0.5 },
     timbres: timbres({ bass: tone("sine", 0.003, 0.3, 0.7, 0.1, 0.3), pad: tone("triangle", 0.8, 0.5, 0.8, 1.5, 0.6) }),
+    sounds: { kick: "AkaiXR10_bd", snare: "AkaiXR10_sd", hat: "AkaiXR10_hh", pad: "gm_pad_warm", chords: "gm_epiano1" },
     bassStyle: "root", chordStyle: "sustain",
   },
 };
@@ -244,13 +264,15 @@ function blendDrum(weights: readonly (readonly [StyleId, number])[], role: DrumR
 }
 
 function blendTimbre(weights: readonly (readonly [StyleId, number])[], role: Role): Timbre {
-  // The waveform cannot be averaged: take it from the style that features this role most.
+  // Sources cannot be averaged: take them from the style that features this role most.
   const lead = weights.reduce((best, entry) => {
     const score = entry[1] * styleProfiles[entry[0]].roles[role];
     return score > best.score ? { id: entry[0], score } : best;
   }, { id: weights[0][0], score: -1 }).id;
+  const sound = styleProfiles[lead].sounds[role];
   return {
     waveform: styleProfiles[lead].timbres[role].waveform,
+    ...(sound === undefined ? {} : { sound }),
     attack: average(weights, (profile) => profile.timbres[role].attack),
     decay: average(weights, (profile) => profile.timbres[role].decay),
     sustain: average(weights, (profile) => profile.timbres[role].sustain),

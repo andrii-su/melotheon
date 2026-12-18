@@ -42,6 +42,8 @@ export const CompositionRequestSchema = z.strictObject({
   /** Tonic pitch class 0–11; otherwise chosen from the seed. */
   tonic: z.number().int().min(0).max(11).optional(),
   volume: z.number().min(0).max(1),
+  /** "synth" plays only synth waveforms; otherwise styles may use sampled instruments. */
+  instruments: z.enum(["sampled", "synth"]).optional(),
   /** Per-role emphasis: 0 mutes a role, 1 is neutral, 2 strongly favours it. */
   roles: z.partialRecord(z.enum(roles), z.number().min(0).max(2)).optional()
     .refine((emphasis) => emphasis === undefined || roles.some((role) => (emphasis[role] ?? 1) > 0), {
@@ -278,7 +280,8 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
   const tracks: MusicTrackV2[] = roles
     .filter((role) => bars[role]!.some((entry) => entry.events.length > 0))
     .map((role) => {
-      const { brightness: _unused, ...timbre } = overall.timbres[role];
+      const { brightness: _unused, sound, ...synth } = overall.timbres[role];
+      const timbre = sound !== undefined && request.instruments !== "synth" ? { ...synth, sound } : synth;
       return { id: role, role, timbre, gain: roleGains[role] * request.volume, bars: bars[role]! };
     });
   const opening = plans[0].key;

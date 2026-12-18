@@ -95,3 +95,20 @@ describe("compose", () => {
     expect(plan.tracks.length).toBeGreaterThan(0);
   });
 });
+
+describe("sampled instruments", () => {
+  const jazz: CompositionRequest = { ...request, styles: [{ at: 0, mix: { jazz: 1 } }] };
+  const soundOf = (plan: ReturnType<typeof compose>, role: string) => plan.tracks.find((track) => track.role === role)?.timbre.sound;
+
+  it("uses the style's recorded instruments by default", () => {
+    const plan = compose(jazz);
+    expect(soundOf(plan, "bass")).toBe("gm_acoustic_bass");
+    expect(soundOf(plan, "chords")).toBe("piano");
+  });
+
+  it("keeps synth waveforms only when synth instruments are requested", () => {
+    const plan = compose({ ...jazz, instruments: "synth" });
+    expect(plan.tracks.every((track) => track.timbre.sound === undefined)).toBe(true);
+    expect(plan.tracks.map((track) => track.bars)).toEqual(compose(jazz).tracks.map((track) => track.bars));
+  });
+});

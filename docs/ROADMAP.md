@@ -40,6 +40,7 @@
 - [x] Style profiles, weighted blending and crossfades.
 - [x] Song form with tension arc; per-role parts; `compose` → MusicPlan v2.
 - [x] Studio UI: prompt, style mixer, emotion pad, arrangement, timeline.
+- [x] Sampled instruments per style (GM soundfonts, drum machines, VCSL, piano) with synth fallback.
 - [ ] Listen-test and tune the styles (levels, timbres, drum sounds) by ear.
 - [x] Endless mode: compose the next arrangement as the current one ends.
 - [x] Gapless hand-over between cycles: the next plan is queued on the running scheduler at the loop boundary.
