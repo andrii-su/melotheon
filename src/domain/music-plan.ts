@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { effectPresetIds } from "../engine/effects";
 import { sectionKinds } from "../engine/form";
 import { roles, waveforms } from "../engine/styles";
 import { soundIds } from "../engine/instruments";
@@ -60,6 +61,8 @@ export const TrackV2Schema = z.strictObject({
   id: z.string().trim().min(1).max(80),
   role: z.enum(roles),
   timbre: TimbreSchema,
+  /** The style's default effect for this role; the mixer starts from it. */
+  effect: z.strictObject({ preset: z.enum(effectPresetIds), amount: z.number().min(0).max(1) }).optional(),
   gain: unit,
   bars: z.array(BarSchema).min(1).max(256),
 });

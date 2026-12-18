@@ -170,3 +170,15 @@ button.chip-button.emphasis-off { text-decoration: line-through; color: #8a8fa3;
 .exact-mix summary { cursor: pointer; color: #dfd4ff; }
 .exact-mix ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
 .exact-mix li span { display: inline-block; min-width: 3em; color: #8a8fa3; font-variant-numeric: tabular-nums; }
+/* Effects and mix */
+.effects-list { display: grid; gap: 10px; margin-top: 16px; }
+.effects-row { display: grid; grid-template-columns: 70px minmax(160px, 1.4fr) 1fr 1fr auto auto auto; align-items: center; gap: 10px; }
+.effects-name { font-size: 13px; color: #e5ddff; }
+.effects-row select { min-width: 0; padding: 7px 8px; background: #151822; color: #c5c8d5; border: 1px solid #404555; border-radius: 8px; font: inherit; font-size: 12px; }
+.effects-slider { display: grid; gap: 2px; font-size: 11px; color: #8a8fa3; }
+.effects-slider input { width: 100%; }
+@media (max-width: 760px) {
+  .effects-row { grid-template-columns: 70px 1fr; padding-bottom: 10px; border-bottom: 1px solid #262a36; }
+  .effects-row select, .effects-slider { grid-column: 2; }
+  .effects-row button { justify-self: start; }
+}

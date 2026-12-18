@@ -6,7 +6,8 @@ import { flowAt, styleNeighbours } from "../engine/flow";
 import { genreLayout, mixAtPoint, pathKeyframes, pathTimeline } from "../engine/genre-map";
 import { dominantStyle, StyleMixSchema } from "../engine/styles";
 import {
-  applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest, withStylePath, type StudioSettings,
+  applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest, withoutStrip, withStrip,
+  withStylePath, type StudioSettings,
 } from "./studio";
 
 describe("studio settings", () => {
@@ -143,5 +144,25 @@ describe("evolveSettings", () => {
       seen.add(plan.timeline[0].style);
     }
     expect(seen.size).toBeGreaterThan(1);
+  });
+});
+
+describe("mixer overrides", () => {
+  it("keeps the mixer out of the composition request", () => {
+    const mixed = withStrip(defaultStudioSettings, "lead", { volume: 0.2 });
+    expect(toCompositionRequest(mixed)).toEqual(toCompositionRequest(defaultStudioSettings));
+  });
+
+  it("merges strip patches and resets a strip", () => {
+    const first = withStrip(defaultStudioSettings, "lead", { preset: "tape" });
+    const second = withStrip(first, "lead", { amount: 0.3 });
+    expect(second.mixer).toEqual({ lead: { preset: "tape", amount: 0.3 } });
+    expect(withoutStrip(second, "lead").mixer).toEqual({});
+    expect(defaultStudioSettings.mixer).toEqual({});
+  });
+
+  it("keeps mixer overrides through endless evolution", () => {
+    const mixed = withStrip(defaultStudioSettings, "pad", { muted: true });
+    expect(evolveSettings(mixed, 1, 2).mixer).toEqual({ pad: { muted: true } });
   });
 });

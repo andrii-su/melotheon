@@ -1,5 +1,7 @@
 import { create } from "zustand";
-import { applyIntent, defaultStudioSettings, evolveSettings, type StudioSettings } from "../domain/studio";
+import { applyIntent, defaultStudioSettings, evolveSettings, withoutStrip, withStrip, type StudioSettings } from "../domain/studio";
+import type { Strip } from "../engine/effects";
+import type { Role } from "../engine/styles";
 import type { Emotion } from "../engine/emotion";
 import type { MusicIntent, PromptMatch } from "../engine/prompt";
 
@@ -25,6 +27,10 @@ interface StudioState {
   setEndless: (endless: boolean) => void;
   /** Advance to the next cycle's settings; `tonic` is the key of the cycle that ended. */
   evolve: (tonic: number) => void;
+  /** Change one instrument's mixer strip; it applies live while playing. */
+  setStrip: (role: Role, patch: Partial<Strip>) => void;
+  /** Drop one instrument's mixer changes so it follows the style's defaults. */
+  resetStrip: (role: Role) => void;
   reset: () => void;
 }
 
@@ -51,5 +57,7 @@ export const useStudioStore = create<StudioState>()((set) => ({
   evolve: (tonic) => set((state) => ({
     settings: evolveSettings(state.settings, state.cycle + 1, tonic), cycle: state.cycle + 1,
   })),
+  setStrip: (role, patch) => set((state) => ({ settings: withStrip(state.settings, role, patch) })),
+  resetStrip: (role) => set((state) => ({ settings: withoutStrip(state.settings, role) })),
   reset: () => set({ settings: defaultStudioSettings, matches: [], interpretedBy: null, endless: false, cycle: 0 }),
 }));

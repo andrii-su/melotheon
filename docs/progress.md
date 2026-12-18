@@ -9,10 +9,10 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Part | Status |
 |------|--------|
 | 1. Breaks | merged (#35): 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × all styles |
-| 2. Seeking | #36: ±8 bars, timeline click/keys, restart from bar N |
-| 3. Effects | #37 |
+| 2. Seeking | merged (#36): ±8 bars, timeline click/keys, restart from bar N |
+| 3. Effects | merged (#37) (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
 | 4. Genres | #38 |
-| Genre map | `feat/genre-map` (spec `docs/superpowers/specs/2026-12-18-genre-map-design.md`): owner decision, replaces the style sliders (and the earlier genre-chips idea). Independent of #37/#38/#39 |
+| Genre map | `feat/genre-map` (spec `docs/superpowers/specs/2026-12-18-genre-map-design.md`): owner decision, replaces the style sliders (and the earlier genre-chips idea). Independent of #38/#39 |
 
 Genre map follow-ups:
 - When #38 merges, add its genres to `styleFamilies` in `engine/genre-map.ts`
@@ -26,6 +26,9 @@ Open questions (recommendation first; work continues meanwhile):
   Recommended: desktop-first (WebGPU), allowed on phones with a size
   warning, downloaded straight from huggingface.co; quantised re-export via
   CI only if needed.
+- **Preset save/load UI.** Presets can now store the mixer (IndexedDB schema
+  v2), but there is no UI to save or load presets yet. Recommended: add it in
+  Part 5 (UI), storing settings + seed + mixer.
 
 
 Goal: turn the static four-beat loop into a seeded generative engine that
