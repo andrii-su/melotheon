@@ -3,8 +3,11 @@ import { compose } from "../engine/arrange";
 import { emotionPresets, sampleCurve } from "../engine/emotion";
 import { parsePrompt } from "../engine/prompt";
 import { flowAt, styleNeighbours } from "../engine/flow";
+import { genreLayout, mixAtPoint, pathKeyframes, pathTimeline } from "../engine/genre-map";
 import { dominantStyle, StyleMixSchema } from "../engine/styles";
-import { applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest, type StudioSettings } from "./studio";
+import {
+  applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest, withStylePath, type StudioSettings,
+} from "./studio";
 
 describe("studio settings", () => {
   it("compose into a valid plan by default", () => {
@@ -19,9 +22,32 @@ describe("studio settings", () => {
   });
 
   it("crossfade only when the end mix has weight", () => {
-    expect(styleTimeline({ ...defaultStudioSettings, endMix: null })).toHaveLength(1);
-    expect(styleTimeline({ ...defaultStudioSettings, endMix: {} })).toHaveLength(1);
-    expect(styleTimeline(defaultStudioSettings)).toHaveLength(2);
+    const withoutPath = { ...defaultStudioSettings, stylePath: null };
+    expect(styleTimeline({ ...withoutPath, endMix: null })).toHaveLength(1);
+    expect(styleTimeline({ ...withoutPath, endMix: {} })).toHaveLength(1);
+    expect(styleTimeline({ ...withoutPath, endMix: { house: 1 } })).toHaveLength(2);
+  });
+
+  it("follow a drawn style path, mirrored in the start and end mixes", () => {
+    const layout = genreLayout();
+    const path = pathKeyframes([layout.ambient, layout.techno, layout.metal]);
+    const settings = withStylePath(defaultStudioSettings, path);
+    expect(styleTimeline(settings)).toEqual(pathTimeline(path));
+    expect(settings.startMix).toEqual({ ambient: 1 });
+    expect(settings.endMix).toEqual({ metal: 1 });
+    expect(compose(toCompositionRequest(settings)!).timeline.map((bar) => bar.style)).toContain("Heavy Metal");
+  });
+
+  it("hold one style for a tapped point", () => {
+    const point = { x: 0.4, y: 0.4 };
+    const settings = withStylePath(defaultStudioSettings, pathKeyframes([point]));
+    expect(styleTimeline(settings)).toEqual([{ at: 0, mix: mixAtPoint(point) }]);
+    expect(settings.endMix).toBeNull();
+  });
+
+  it("start with a drawn path by default and drop it for an interpreted prompt", () => {
+    expect(defaultStudioSettings.stylePath?.length).toBeGreaterThan(1);
+    expect(applyIntent(defaultStudioSettings, parsePrompt("dark techno").intent).stylePath).toBeNull();
   });
 
   it("build the journey from start, end and shape unless a prompt curve is kept", () => {
