@@ -2,15 +2,16 @@
 
 ## Next level (from 2026-12-18 evening)
 
-Design: `docs/superpowers/specs/2026-12-18-next-level-design.md`. Order:
+Design: `docs/superpowers/specs/2026-12-18-next-level-design.md`. Plan for
+parts 1–2: `docs/superpowers/plans/2026-12-18-breaks-and-seeking.md`. Order:
 breaks → seeking → effects → genres → UI → models, one PR each from `main`.
 
 | Part | Status |
 |------|--------|
-| 1. Breaks | #35 |
+| 1. Breaks | merged (#35): 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × all styles |
 | 2. Seeking | #36 |
-| 3. Effects | PR `feat/effects` (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
-| 4. Genres | next |
+| 3. Effects | #37 (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
+| 4. Genres | #38 |
 
 Open questions (recommendation first; work continues meanwhile):
 - **AI model on phones and size.** skytnt/midi-model ONNX is fp32 (~936 MB).

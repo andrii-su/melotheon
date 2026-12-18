@@ -2,7 +2,8 @@
  * Song form: sections and the tension/energy arc across them.
  *
  * Forms are built from four-bar phrases: an intro, then cycles of
- * build → drop → break, ending with a drop and an outro. Each section shapes
+ * build → drop → break (two or four bars, so the track keeps moving), ending
+ * with a drop and an outro. Each section shapes
  * energy and tension bar by bar (builds ramp up, drops release, breaks rest).
  */
 import type { Rng } from "./random";
@@ -25,9 +26,9 @@ export const PHRASE_BARS = 4;
 export const MIN_BARS = 4;
 export const MAX_BARS = 256;
 
-function pushSection(sections: Section[], kind: SectionKind, phrases: number): void {
+function pushSection(sections: Section[], kind: SectionKind, bars: number): void {
   const startBar = sections.reduce((sum, section) => sum + section.bars, 0);
-  sections.push({ kind, startBar, bars: phrases * PHRASE_BARS });
+  sections.push({ kind, startBar, bars });
 }
 
 /**
@@ -43,28 +44,32 @@ export function generateForm(rng: Rng, totalBars: number): Section[] {
   const phrases = Math.max(1, Math.floor(bars / PHRASE_BARS));
   const sections: Section[] = [];
   if (phrases <= 2) {
-    pushSection(sections, "drop", phrases);
+    pushSection(sections, "drop", phrases * PHRASE_BARS);
   } else {
     const edge = phrases >= 10 ? 2 : 1;
-    pushSection(sections, "intro", edge);
+    pushSection(sections, "intro", edge * PHRASE_BARS);
     let remaining = phrases - 2 * edge;
+    // Bars a short break leaves of its phrase; the next section starts earlier to use them.
+    let carry = 0;
     while (remaining > 0) {
       const build = remaining >= 6 ? 2 : remaining >= 3 ? 1 : 0;
-      if (build > 0) pushSection(sections, "build", build);
-      remaining -= build;
-      const drop = Math.min(remaining, rng.pick([3, 4]));
-      pushSection(sections, "drop", drop);
-      remaining -= drop;
+      if (build > 0) pushSection(sections, "build", build * PHRASE_BARS + carry);
+      const drop = Math.min(remaining - build, rng.pick([3, 4]));
+      pushSection(sections, "drop", drop * PHRASE_BARS + (build > 0 ? 0 : carry));
+      carry = 0;
+      remaining -= build + drop;
       if (remaining >= 5) {
-        const pause = rng.pick([1, 2]);
+        // A break takes one phrase of the budget but sounds for two or four bars.
+        const pause = rng.pick([2, 4]);
         pushSection(sections, "break", pause);
-        remaining -= pause;
+        carry = PHRASE_BARS - pause;
+        remaining -= 1;
       } else if (remaining > 0) {
         extendLast(sections, remaining * PHRASE_BARS);
         remaining = 0;
       }
     }
-    pushSection(sections, "outro", edge);
+    pushSection(sections, "outro", edge * PHRASE_BARS);
   }
   extendLast(sections, bars - phrases * PHRASE_BARS);
   return sections;
