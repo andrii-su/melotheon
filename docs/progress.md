@@ -6,7 +6,7 @@ research Hugging Face models.
 
 ## Summary for the morning
 
-Eight PRs, all with typecheck, tests and build passing. Merge the stack in
+Ten PRs, all with typecheck, tests and build passing. Merge the stack in
 order; each PR's description lists its base.
 
 | PR | Branch | Base | What |
@@ -17,6 +17,8 @@ order; each PR's description lists its base.
 | #21 | `feat/prompt-interpreter` | #20 | English/Ukrainian keyword parser, interpreter contract, LLM adapter (mocked) |
 | #22 | `feat/generative-ui` | #21 | Studio UI: prompt, style mixer, emotion pad, arrangement, timeline, playhead |
 | #24 | `feat/endless-evolution` | #22 | "Evolve endlessly": drifting continuations instead of a loop |
+| #26 | `feat/gapless-evolution` | #24 | Gapless endless hand-over: next plan queued on the running scheduler, tempo switched at the boundary |
+| #25 | `fix/prompt-segment-splitting` | #21 | Parser: split "from … to" / "від … до" only when both sides name music |
 | #23 | `feat/model-provider-contract` | #20 | AI model provider contracts and a MIDI → plan quantiser |
 | #18 | `docs/huggingface-models` | `main` | Hugging Face model comparison and recommendation |
 
@@ -25,7 +27,7 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 
 ### How it was checked
 
-- `npm run typecheck`, `npm test` (157 tests at the top of the stack; 38
+- `npm run typecheck`, `npm test` (166 tests at the top of the stack, #26; 38
   before), `npm run build` before every push.
 - A seeded property test composes 40 random requests (4–256 bars, mixed
   styles, extreme emotions, muted roles) and checks schema validity,
@@ -36,7 +38,7 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
   instead (evolution folds in unapplied edits; "from … to" over-splitting).
 - Headless Chromium through the Vite dev server: prompt → controls →
   Play reaches `playing` with the playhead advancing; endless mode hands
-  over cycles on time; Stop cancels pending hand-overs.
+  over cycles on time and without a gap (#26); Stop cancels pending hand-overs.
 - Performance: a 68-bar plan written as one `<…>` mini-notation string per
   track starved Strudel's scheduler (timer lag up to 1.1 s). Per-bar
   patterns joined with `cat()` bring it to ~1 ms mean.
@@ -56,9 +58,10 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 2. **Drum sounds.** Drums use synths and noise (no samples), as before.
    Recommended next: optional small sample pack (e.g. Strudel's default
    drum machines) behind a setting, since synth drums are the weakest part.
-3. **Endless hand-over gap.** Each cycle restarts the scheduler (short gap).
-   Recommended: offset the next plan by the current cycle and swap patterns
-   without restarting; needs a session API change.
+3. **Endless hand-over gap.** Resolved in #26: the next plan is queued on
+   the running scheduler (verified: downbeat within ~10 ms of the boundary,
+   no dropped notes, even with tempo changes). The tempo switch reads
+   Strudel's Cyclist internals; if a Strudel upgrade changes them, re-check.
 4. **First AI model.** The research recommends a symbolic MIDI-LLM ONNX
    export (~1 GB, WebGPU) feeding the renderer through #23's quantiser,
    rather than MusicGen (CC-BY-NC weights). Needs your call on download size
@@ -71,9 +74,6 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 ## Next steps
 
 - Listen-test and tune styles, levels and drum sounds.
-- Gapless endless hand-over.
 - Save studio settings as presets once #16 lands.
-- Prompt parser: more vocabulary; "from … to …" only when both sides contain
-  recognised terms (now it also splits ordinary phrases, harmless unless both
-  halves name emotions).
+- Prompt parser: more vocabulary (the "from … to …" over-splitting is fixed in #25).
 - CI (#15 from another session) will run these tests on PRs.
