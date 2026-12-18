@@ -112,6 +112,8 @@ button.chip-button.emphasis-off { text-decoration: line-through; color: #8a8fa3;
 .seed-row input { width: 160px; padding: 10px 12px; }
 .timeline-canvas { position: relative; margin-top: 14px; cursor: crosshair; }
 .timeline-canvas svg { display: block; width: 100%; height: 130px; }
+.timeline-canvas.seekable { cursor: pointer; }
+.timeline-canvas.seekable:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .section-row { display: flex; gap: 2px; margin-bottom: 6px; }
 .section-block { flex-basis: 0; min-width: 0; overflow: hidden; padding: 5px 6px; border-radius: 4px; font-size: 11px; color: #edeef4; text-transform: capitalize; white-space: nowrap; }
 .section-intro, .section-outro { background: #263042; }

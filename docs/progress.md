@@ -1,5 +1,24 @@
 # Progress — generative engine (night of 2026-12-17 → 18)
 
+## Next level (from 2026-12-18 evening)
+
+Design: `docs/superpowers/specs/2026-12-18-next-level-design.md`. Plan for
+parts 1–2: `docs/superpowers/plans/2026-12-18-breaks-and-seeking.md`. Order:
+breaks → seeking → effects → genres → UI → models, one PR each from `main`.
+
+| Part | Status |
+|------|--------|
+| 1. Breaks | #35 |
+| 2. Seeking | PR `feat/seeking` (independent of #35): ±8 bars, timeline click/keys, restart from bar N |
+| 3. Effects | next: prototype live control first |
+
+Open questions (recommendation first; work continues meanwhile):
+- **AI model on phones and size.** skytnt/midi-model ONNX is fp32 (~936 MB).
+  Recommended: desktop-first (WebGPU), allowed on phones with a size
+  warning, downloaded straight from huggingface.co; quantised re-export via
+  CI only if needed.
+
+
 Goal: turn the static four-beat loop into a seeded generative engine that
 evolves over time (theory, styles, emotions, prompts, sections, UI), and
 research Hugging Face models.

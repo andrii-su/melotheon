@@ -4,6 +4,7 @@ import { flowAt } from "../engine/flow";
 import { player } from "../services/audio/player";
 import { preloadStrudel } from "../services/audio/strudel-audio-engine";
 import { usePlayerStore } from "../state/player-store";
+import { seekTarget } from "../state/seek";
 import { useStudioStore } from "../state/studio-store";
 
 interface StudioPlayerProps {
@@ -39,6 +40,7 @@ export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
     };
   }, []);
 
+  const seekable = status === "playing" && activePlan?.version === 2 && currentBar !== null;
   const section = activePlan?.version === 2 && currentBar !== null
     ? activePlan.sections.find((entry) => currentBar < entry.startBar + entry.bars)
     : undefined;
@@ -61,6 +63,16 @@ export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
           Stop
         </button>
         {loadError && <button className="secondary" onClick={load}>Retry loading</button>}
+      </div>
+      <div className="transport seek-controls">
+        {([-8, 8] as const).map((delta) => (
+          <button key={delta} className="secondary" aria-label={delta < 0 ? "Back 8 bars" : "Forward 8 bars"}
+            disabled={!seekable} onClick={() => {
+              if (activePlan?.version === 2 && currentBar !== null) void player.seek(seekTarget(currentBar, delta, activePlan.bars, endless));
+            }}>
+            {delta < 0 ? "−8 bars" : "+8 bars"}
+          </button>
+        ))}
       </div>
       {status === "playing" && currentBar !== null && (
         <p className="now-playing">Bar {currentBar + 1}{section ? ` · ${section.kind}` : ""}</p>
