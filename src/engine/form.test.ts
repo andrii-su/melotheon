@@ -30,6 +30,22 @@ describe("generateForm", () => {
     expect(generateForm(createRng(1), 8).map((section) => section.kind)).toEqual(["drop"]);
   });
 
+  it("keeps breaks to two or four bars", () => {
+    for (const bars of [32, 64, 128, 256]) {
+      for (let seed = 0; seed < 100; seed++) {
+        for (const section of generateForm(createRng(`f${seed}`), bars)) {
+          if (section.kind === "break") expect([2, 4]).toContain(section.bars);
+        }
+      }
+    }
+  });
+
+  it("still covers exactly the requested bars with contiguous sections", () => {
+    for (const bars of [32, 64, 128, 256]) {
+      for (let seed = 0; seed < 100; seed++) expectContiguous(generateForm(createRng(`f${seed}`), bars), bars);
+    }
+  });
+
   it("clamps the length", () => {
     expectContiguous(generateForm(createRng(1), 1), 4);
     expectContiguous(generateForm(createRng(1), 1000), 256);
