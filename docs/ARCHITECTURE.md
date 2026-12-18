@@ -27,6 +27,41 @@ Each track loops over one four-beat bar, divided equally among its steps.
 Tempo maps to cycles per second using BPM / 240. This schema is an initial implementation choice,
 not a final music-format specification.
 
+## MusicPlan v2 — generated arrangements
+
+`MusicPlanSchema` is a union of v1 and v2 (`version` discriminates), so stored
+v1 plans stay valid. A v2 plan is a multi-bar arrangement: `bars` four-beat
+bars on a sixteen-step grid, contiguous `sections` (intro/build/drop/break/
+outro), up to 16 role tracks (kick, snare, hat, bass, pad, chords, arp, lead),
+and a per-bar `timeline` for the UI (chord, style, mode, energy, tension,
+valence, arousal, applied motif mutations). Each track has a timbre (built-in
+waveform or noise plus ADSR) and one bar entry per bar: sorted,
+non-overlapping note events (`step`, `length`, `pitches`, `velocity`), a
+level and a low-pass cutoff.
+
+The renderer (`src/services/audio/strudel-patterns.ts`) encodes each bar as
+mini-notation (`[60@4 ~@4 [60,64,67]@8]`) and wraps a track's bars in `<…>`,
+so Strudel plays one bar per cycle (cps = BPM / 240). Velocity and cutoff use
+patterns with the same structure; swing uses `swingBy`. Only numbers are
+emitted, never code from the plan.
+
+## Generative engine (`src/engine/`)
+
+Pure, seeded TypeScript; every random choice goes through `createRng(seed)`
+and per-decision forks, so equal requests give equal plans.
+
+- `theory`, `harmony`, `rhythm`, `motif`, `melody`: modes, chords and voice
+  leading; tension-aware progressions; drum patterns and onsets; motif
+  mutations developed into phrases.
+- `emotion`: five-axis spectrum (valence, arousal, tension, brightness,
+  density), keyframed curves and journeys, mapping to musical parameters.
+- `styles`: genre profiles, weighted blending, crossfading style timelines.
+- `form`: sections and their energy/tension arc.
+- `parts`, `arrange`: `compose(CompositionRequest)` → validated MusicPlan v2.
+  Per bar: emotion curve × section arc → parameters; per section: mode,
+  progression (recurring sections vary theirs) and an evolving motif; per
+  phrase: which roles play.
+
 The model returns data, never executable JavaScript. Zod is the boundary for
 both model responses and persisted data. Schema evolution must account for
 existing IndexedDB records.

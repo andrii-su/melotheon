@@ -6,8 +6,10 @@ next implementation slices.
 ## Audio
 
 `StrudelAudioEngine` validates MusicPlan data and compiles tracks into Strudel
-note patterns. Every track spans one looping four-beat bar; notes divide that
-bar equally, and null values become rests. Tempo is converted using BPM / 240.
+note patterns. A v1 track spans one looping four-beat bar; notes divide that
+bar equally, and null values become rests. A v2 track plays one bar per cycle
+from `<…>` alternation, with velocity, low-pass and ADSR patterns
+(see `strudel-patterns.ts` and docs/ARCHITECTURE.md). Tempo is converted using BPM / 240.
 Tracks are layered with `stack`, using built-in synths and explicit gain.
 
 The browser session is loaded separately from the main bundle. Preloading code

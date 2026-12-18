@@ -1,0 +1,70 @@
+/**
+ * Encode MusicPlan v2 bars as Strudel mini-notation.
+ *
+ * Each bar becomes one sixteen-step sequence where `@n` stretches an event or
+ * rest over n steps, and chords are written `[a,b,c]`. Bars stay separate
+ * strings: the session joins them with Strudel's `cat` (one bar per cycle).
+ * A single `<bar1 bar2 …>` string would be equivalent, but Strudel's
+ * mini-notation alternation slows down sharply with many children (measured
+ * at ~80 ms per scheduler query for 68 bars × 8 tracks), which starves the
+ * audio scheduler. Only numbers are emitted; plan data is never evaluated.
+ */
+import type { MusicBar, MusicPlanV2 } from "../../domain/music-plan";
+
+const STEPS = 16;
+
+function sequence(bar: MusicBar, token: (event: MusicBar["events"][number]) => string, rest: string): string {
+  if (bar.events.length === 0) return rest;
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const event of bar.events) {
+    if (event.step > cursor) parts.push(`${rest}@${event.step - cursor}`);
+    parts.push(`${token(event)}@${event.length}`);
+    cursor = event.step + event.length;
+  }
+  if (cursor < STEPS) parts.push(`${rest}@${STEPS - cursor}`);
+  return `[${parts.join(" ")}]`;
+}
+
+const round = (value: number) => Number(value.toFixed(3));
+
+/** Mini-notation for a bar's pitches: `[60@4 ~@4 [60,64,67]@8]`, or `~` when silent. */
+export function barNotes(bar: MusicBar): string {
+  return sequence(bar, (event) => event.pitches.length === 1 ? String(event.pitches[0]) : `[${event.pitches.join(",")}]`, "~");
+}
+
+/**
+ * Mini-notation for a bar's velocities with the same structure as {@link barNotes},
+ * so every note finds its value. Velocity is multiplied by the bar level; rests are 0.
+ */
+export function barVelocities(bar: MusicBar): string {
+  return sequence(bar, (event) => String(round(event.velocity * bar.level)), "0");
+}
+
+/** One bar of a compiled v2 track: mini-notation for notes and velocities, and a cutoff. */
+export interface CompiledBar {
+  readonly notes: string;
+  readonly velocity: string;
+  readonly cutoff: number;
+}
+
+/** Compiled data for one v2 track. The session joins its bars with Strudel's `cat`, one bar per cycle. */
+export interface CompiledTrackV2 {
+  readonly instrument: string;
+  readonly gain: number;
+  readonly envelope: { readonly attack: number; readonly decay: number; readonly sustain: number; readonly release: number };
+  readonly bars: readonly CompiledBar[];
+}
+
+/** Compile every v2 track into per-bar note, velocity and cutoff data. */
+export function compileTracksV2(plan: MusicPlanV2): CompiledTrackV2[] {
+  return plan.tracks.map((track) => ({
+    instrument: track.timbre.waveform,
+    gain: track.gain,
+    envelope: {
+      attack: track.timbre.attack, decay: track.timbre.decay,
+      sustain: track.timbre.sustain, release: track.timbre.release,
+    },
+    bars: track.bars.map((bar) => ({ notes: barNotes(bar), velocity: barVelocities(bar), cutoff: bar.cutoff })),
+  }));
+}

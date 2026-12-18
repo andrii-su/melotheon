@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateProgression } from "./harmony";
+import { generateProgression, stabilizeChords } from "./harmony";
 import { createRng } from "./random";
 
 const base = { length: 8, tension: 0.5, extensions: 0.3, cadence: "resolve" as const };
@@ -48,5 +48,16 @@ describe("generateProgression", () => {
 
   it("rejects empty progressions", () => {
     expect(() => generateProgression(createRng(1), { ...base, length: 0 })).toThrow(RangeError);
+  });
+});
+
+describe("stabilizeChords", () => {
+  it("replaces diminished and augmented triads but keeps sevenths", () => {
+    const dorian = { tonic: 2, mode: "dorian" as const };
+    expect(stabilizeChords(dorian, [{ root: 5, size: 3 }, { root: 5, size: 4 }, { root: 0, size: 3 }]))
+      .toEqual([{ root: 0, size: 3 }, { root: 5, size: 4 }, { root: 0, size: 3 }]);
+    expect(stabilizeChords({ tonic: 9, mode: "harmonicMinor" }, [{ root: 2, size: 3 }])).toEqual([{ root: 4, size: 3 }]);
+    // vii° → ii° (still diminished in harmonic minor) → iv.
+    expect(stabilizeChords({ tonic: 9, mode: "harmonicMinor" }, [{ root: 6, size: 3 }])).toEqual([{ root: 3, size: 3 }]);
   });
 });

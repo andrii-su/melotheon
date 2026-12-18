@@ -41,6 +41,33 @@ describe("MusicPlan compilation", () => {
   });
 });
 
+describe("MusicPlan v2 compilation", () => {
+  it("compiles bars into per-bar patterns with envelope, filter and swing", () => {
+    const bar = { events: [{ step: 0, length: 4, pitches: [36], velocity: 1 }], level: 0.5, cutoff: 900 };
+    const result = compileMusicPlan({
+      version: 2, title: "Two bars", bpm: 120, swing: 0.3, key: "C ionian", seed: "s", bars: 2,
+      sections: [{ kind: "drop", startBar: 0, bars: 2 }],
+      tracks: [{
+        id: "bass", role: "bass", gain: 0.3, bars: [bar, { ...bar, events: [] }],
+        timbre: { waveform: "triangle", attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.1 },
+      }],
+      timeline: [0, 1].map(() => ({ chord: "I", style: "House", mode: "ionian", energy: 1, tension: 0, valence: 1, arousal: 1, motif: [] })),
+    });
+    expect(result).toEqual({
+      cps: 0.5,
+      swing: 0.3,
+      tracks: [{
+        instrument: "triangle", gain: 0.3,
+        envelope: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.1 },
+        bars: [
+          { notes: "[36@4 ~@12]", velocity: "[0.5@4 0@12]", cutoff: 900 },
+          { notes: "~", velocity: "0", cutoff: 900 },
+        ],
+      }],
+    });
+  });
+});
+
 describe("StrudelAudioEngine lifecycle", () => {
   it("initializes once, starts, stops, and replays", async () => {
     const audio = session();

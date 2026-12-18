@@ -4,6 +4,13 @@ declare module "@strudel/web" {
   interface Pattern {
     s(instrument: string): Pattern;
     gain(value: number): Pattern;
+    velocity(value: number | string): Pattern;
+    lpf(value: number | string): Pattern;
+    attack(seconds: number): Pattern;
+    decay(seconds: number): Pattern;
+    sustain(level: number): Pattern;
+    release(seconds: number): Pattern;
+    swingBy(amount: number, slices: number): Pattern;
   }
   interface Repl {
     setCps(cps: number): unknown;
@@ -14,5 +21,7 @@ declare module "@strudel/web" {
   export function setAudioContext(context: AudioContext): void;
   export function note(notes: string): Pattern;
   export function stack(...patterns: Pattern[]): Pattern;
+  /** Play patterns one per cycle (slowcat). */
+  export function cat(...patterns: Pattern[]): Pattern;
   export function hush(): void;
 }
