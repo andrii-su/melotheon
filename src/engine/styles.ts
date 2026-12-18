@@ -42,8 +42,8 @@ export interface Timbre {
 
 /** How the bass line moves. */
 export type BassStyle = "root" | "octave" | "walking" | "pulse" | "offbeat";
-/** How chords are played. */
-export type ChordStyle = "sustain" | "stab" | "offbeat" | "arp";
+/** How chords are played; "power" is a palm-muted riff of root–fifth–octave power chords. */
+export type ChordStyle = "sustain" | "stab" | "offbeat" | "arp" | "power";
 
 /** A genre's musical tendencies. Pattern strings use the `x`/`o`/`.` notation of `parsePattern`. */
 export interface StyleProfile {
@@ -75,6 +75,8 @@ export interface StyleProfile {
   readonly timbres: Readonly<Record<Role, Timbre>>;
   /** Sampled instrument per role; roles without one play their synth timbre. */
   readonly sounds: Partial<Record<Role, SoundId>>;
+  /** Mix level multiplier per role (default 1), e.g. rhythm guitars up front in metal. */
+  readonly levels?: Partial<Record<Role, number>>;
   readonly bassStyle: BassStyle;
   readonly chordStyle: ChordStyle;
 }
@@ -97,7 +99,7 @@ const baseTimbres: Readonly<Record<Role, Timbre>> = {
 const timbres = (overrides: Partial<Record<Role, Timbre>>): Readonly<Record<Role, Timbre>> => ({ ...baseTimbres, ...overrides });
 
 /** Identifiers of the built-in styles. */
-export const styleIds = ["ambient", "lofi", "house", "techno", "synthwave", "jazz", "cinematic", "dnb"] as const;
+export const styleIds = ["ambient", "lofi", "house", "techno", "synthwave", "jazz", "cinematic", "dnb", "metal", "thrash", "doom"] as const;
 /** A built-in style identifier. */
 export type StyleId = typeof styleIds[number];
 
@@ -200,6 +202,62 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     sounds: { kick: "AkaiXR10_bd", snare: "AkaiXR10_sd", hat: "AkaiXR10_hh", pad: "gm_pad_warm", chords: "gm_epiano1" },
     bassStyle: "root", chordStyle: "sustain",
   },
+  metal: {
+    id: "metal", label: "Heavy Metal", bpm: { min: 100, typical: 128, max: 160 },
+    modes: { aeolian: 2, phrygian: 1.5, harmonicMinor: 1, dorian: 0.4 }, pentatonic: 0.5, swing: 0,
+    drums: { kick: "x.x...x.x.x...xo", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x." },
+    // i–♭VI–♭VII–i and friends: the aeolian/phrygian riff vocabulary.
+    progressions: [[0, 5, 6, 0], [0, 3, 5, 6], [0, 6, 5, 6], [0, 0, 5, 6]], harmonicRhythm: 1, extensions: 0,
+    density: 0.65, syncopation: 0.4, stepwise: 0.5,
+    roles: { kick: 1, snare: 1, hat: 0.9, bass: 1, pad: 0.2, chords: 1, arp: 0.2, lead: 0.8 },
+    timbres: timbres({
+      chords: tone("sawtooth", 0.003, 0.15, 0.6, 0.1, 0.45), lead: tone("sawtooth", 0.01, 0.2, 0.8, 0.3, 0.7),
+      bass: tone("sawtooth", 0.003, 0.2, 0.6, 0.05, 0.3),
+    }),
+    sounds: {
+      kick: "bassdrum1", snare: "LinnDrum_sd", hat: "AkaiMPC60_rd", bass: "gm_electric_bass_pick",
+      pad: "gm_choir_aahs", chords: "gm_distortion_guitar", arp: "gm_overdriven_guitar", lead: "gm_overdriven_guitar",
+    },
+    levels: { chords: 2.4, pad: 1.5, lead: 1.1 },
+    bassStyle: "pulse", chordStyle: "power",
+  },
+  thrash: {
+    id: "thrash", label: "Thrash", bpm: { min: 160, typical: 190, max: 230 },
+    modes: { phrygian: 2, aeolian: 1.5, locrian: 0.5, harmonicMinor: 0.5 }, pentatonic: 0.3, swing: 0,
+    // Skank beat: kick on the beat, snare on every off-beat eighth.
+    drums: { kick: "x...x...x...x...", snare: "..x...x...x...x.", hat: "x.x.x.x.x.x.x.x." },
+    progressions: [[0, 0, 1, 0], [0, 0, 6, 5], [0, 1, 0, 6], [0, 4, 1, 0]], harmonicRhythm: 1, extensions: 0,
+    density: 0.85, syncopation: 0.5, stepwise: 0.4,
+    roles: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0, chords: 1, arp: 0.3, lead: 0.5 },
+    timbres: timbres({
+      chords: tone("sawtooth", 0.002, 0.1, 0.4, 0.05, 0.45), lead: tone("sawtooth", 0.01, 0.15, 0.8, 0.2, 0.8),
+      bass: tone("sawtooth", 0.002, 0.15, 0.5, 0.05, 0.3),
+    }),
+    sounds: {
+      kick: "bassdrum1", snare: "AkaiXR10_sd", hat: "RolandTR909_hh", bass: "gm_electric_bass_pick",
+      chords: "gm_distortion_guitar", arp: "gm_distortion_guitar", lead: "gm_overdriven_guitar",
+    },
+    levels: { chords: 2.4, lead: 1.1 },
+    bassStyle: "pulse", chordStyle: "power",
+  },
+  doom: {
+    id: "doom", label: "Doom", bpm: { min: 50, typical: 66, max: 85 },
+    modes: { aeolian: 2, phrygian: 1.5, harmonicMinor: 1, locrian: 0.3 }, pentatonic: 0.4, swing: 0,
+    drums: { kick: "x.......x.o.....", snare: "........x.......", hat: "x...x...x...x..." },
+    progressions: [[0, 5], [0, 1, 0, 5], [0, 6, 5, 4], [0, 0, 3, 1]], harmonicRhythm: 0.5, extensions: 0,
+    density: 0.3, syncopation: 0.2, stepwise: 0.65,
+    roles: { kick: 0.9, snare: 0.9, hat: 0.6, bass: 1, pad: 0.6, chords: 1, arp: 0, lead: 0.5 },
+    timbres: timbres({
+      chords: tone("sawtooth", 0.01, 0.4, 0.8, 0.6, 0.35), lead: tone("sawtooth", 0.05, 0.3, 0.8, 0.6, 0.5),
+      bass: tone("sawtooth", 0.005, 0.4, 0.8, 0.2, 0.25), pad: tone("sawtooth", 0.8, 0.5, 0.8, 1.5, 0.4),
+    }),
+    sounds: {
+      kick: "timpani", snare: "LinnDrum_sd", hat: "sus_cymbal", bass: "gm_electric_bass_pick",
+      pad: "gm_choir_aahs", chords: "gm_distortion_guitar", lead: "gm_overdriven_guitar",
+    },
+    levels: { chords: 2.8, pad: 2, bass: 1.3 },
+    bassStyle: "root", chordStyle: "power",
+  },
 };
 
 /** Validates a style mix: non-negative weights for known styles, at least one positive. */
@@ -243,6 +301,8 @@ export interface BlendedStyle {
   readonly stepwise: number;
   readonly roles: Readonly<Record<Role, number>>;
   readonly timbres: Readonly<Record<Role, Timbre>>;
+  /** Mix level multiplier per role, averaged across styles. */
+  readonly levels: Readonly<Record<Role, number>>;
   readonly bassStyle: BassStyle;
   readonly chordStyle: ChordStyle;
 }
@@ -313,6 +373,7 @@ export function blendStyles(mix: StyleMix): BlendedStyle {
     stepwise: numeric("stepwise"),
     roles: mapRoles((role) => average(weights, (profile) => profile.roles[role])),
     timbres: mapRoles((role) => blendTimbre(weights, role)),
+    levels: mapRoles((role) => average(weights, (profile) => profile.levels?.[role] ?? 1)),
     bassStyle: dominant.bassStyle,
     chordStyle: dominant.chordStyle,
   };

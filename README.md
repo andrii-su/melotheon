@@ -132,7 +132,11 @@ time; nobody has listened to the output yet.
    then energetic house", "сумний лоуфай з трохи джазу, без барабанів").
    Interpreting fills the controls below and lists the recognised terms.
 2. **Style mix:** weights for Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
-   Cinematic and Drum & Bass; optionally crossfade to a different end mix.
+   Cinematic, Drum & Bass, Heavy Metal, Thrash and Doom; optionally crossfade
+   to a different end mix. The metal styles play palm-muted power-chord riffs
+   on distorted guitar over an acoustic kit (prompts: "heavy metal", "thrash
+   metal", "doom metal", "метал", "треш", "дум метал"; angry prompts without a
+   style default to Heavy Metal).
 3. **Emotion spectrum:** drag the start (S) and end (E) points on the
    valence/arousal pad, adjust tension, brightness and density, and choose
    the journey (hold, glide, rise to a climax, swing, go and come back).

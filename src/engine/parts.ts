@@ -119,7 +119,7 @@ export function padPart(context: BarContext, previous: readonly number[]): Voice
   return { events: normalizeEvents(events), voicing };
 }
 
-function chordSteps(rng: Rng, style: ChordStyle, slot: ChordSlot, params: MusicalParameters): number[] {
+function chordSteps(rng: Rng, style: Exclude<ChordStyle, "power">, slot: ChordSlot, params: MusicalParameters): number[] {
   const inSlot = (step: number) => step >= slot.step && step < slot.step + slot.length;
   switch (style) {
     case "sustain": return [slot.step];
@@ -133,13 +133,51 @@ function chordSteps(rng: Rng, style: ChordStyle, slot: ChordSlot, params: Musica
   }
 }
 
-/** Rhythmic chords in the style's chord pattern, voice-led. */
+/** Lowest and highest MIDI root of a power chord (roughly E2–E3, the guitar's riff register). */
+const POWER_ROOT_RANGE = [40, 52] as const;
+
+/** Root, perfect fifth and octave of a chord root, folded into the riff register. */
+export function powerChord(key: Key, root: number): number[] {
+  let bass = degreeToMidi(key, root, 3);
+  while (bass > POWER_ROOT_RANGE[1]) bass -= 12;
+  while (bass < POWER_ROOT_RANGE[0]) bass += 12;
+  // Always a perfect fifth, even over a diminished scale degree (the riff "5" chord).
+  return [bass, bass + 7, bass + 12];
+}
+
+/**
+ * A palm-muted riff: short chugs on a dense onset grid with the chord's first
+ * hit and the strong beats accented and let ring. Sparse styles (doom) ring
+ * each chord out instead.
+ */
+function powerRiff(rng: Rng, context: BarContext, slot: ChordSlot): NoteEvent[] {
+  const pitches = powerChord(context.key, slot.chord.root);
+  if (context.style.density < 0.4) {
+    return [{ step: slot.step, length: slot.length, pitches, velocity: 0.9 }];
+  }
+  const density = Math.min(1, 0.45 + 0.5 * context.params.noteDensity + 0.2 * (context.style.density - 0.5));
+  const onsets = generateOnsets(rng, { density, syncopation: context.params.syncopation })
+    .filter((step) => step >= slot.step && step < slot.step + slot.length);
+  const steps = onsets.includes(slot.step) ? onsets : [slot.step, ...onsets];
+  return steps.map((step, index): NoteEvent => {
+    const accent = index === 0 || step % 4 === 0;
+    return { step, length: accent ? 2 : 1, pitches: accent ? pitches : pitches.slice(0, 2), velocity: accent ? 0.95 : 0.7 };
+  });
+}
+
+/** Rhythmic chords in the style's chord pattern, voice-led; power chords for riff styles. */
 export function chordsPart(rng: Rng, context: BarContext, previous: readonly number[]): VoicedPart {
   let voicing = previous;
-  const sustained = context.style.chordStyle === "sustain";
+  const chordStyle = context.style.chordStyle;
+  if (chordStyle === "power") {
+    const events = context.slots.flatMap((slot) => powerRiff(rng, context, slot));
+    const last = context.slots[context.slots.length - 1];
+    return { events: normalizeEvents(events), voicing: last ? powerChord(context.key, last.chord.root) : previous };
+  }
+  const sustained = chordStyle === "sustain";
   const events = context.slots.flatMap((slot) => {
     voicing = voice(context, slot, voicing, 55, 79);
-    return chordSteps(rng, context.style.chordStyle, slot, context.params).map((step): NoteEvent => ({
+    return chordSteps(rng, chordStyle, slot, context.params).map((step): NoteEvent => ({
       step, length: sustained ? slot.length : 2, pitches: voicing, velocity: 0.75,
     }));
   });

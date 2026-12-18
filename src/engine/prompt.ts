@@ -55,6 +55,9 @@ const styleLexicon: readonly Lexeme<StyleId>[] = [
   { value: "techno", stems: ["techno", "техно", "rave", "рейв", "industrial", "індастріал"] },
   { value: "synthwave", stems: ["synthwave", "synth wave", "retrowave", "outrun", "80s", "сінтвейв", "синтвейв", "ретровейв", "вісімдесят"] },
   { value: "jazz", stems: ["jazz", "джаз", "swing", "свінг", "bebop", "бібоп"] },
+  { value: "thrash", stems: ["thrash metal", "speed metal", "thrash", "трешметал", "треш метал", "треш", "спід метал"] },
+  { value: "doom", stems: ["doom metal", "doom", "sludge", "stoner", "дум метал", "думметал", "дум$", "сладж", "слаж", "стоунер"] },
+  { value: "metal", stems: ["heavy metal", "metal", "hard rock", "rock$", "хеві метал", "метал", "хард рок", "рок$"] },
   { value: "cinematic", stems: ["cinematic", "soundtrack", "score", "orchestral", "film", "кіно", "кінематограф", "саундтрек", "оркестр", "фільм"] },
 ];
 
@@ -138,7 +141,10 @@ function findAll<T>(tokens: readonly string[], lexicon: readonly Lexeme<T>[]): H
       }
     }
   }
-  return hits;
+  // A word inside a longer match belongs to it: "doom metal" is doom, not doom plus metal.
+  const covers = (outer: Hit<T>, inner: Hit<T>) => outer !== inner && outer.length > inner.length
+    && outer.index <= inner.index && inner.index + inner.length <= outer.index + outer.length;
+  return hits.filter((hit) => !hits.some((other) => covers(other, hit)));
 }
 
 /** True when one of `words` occurs in the `window` tokens before `index` (as a prefix, or exactly when `exact`). */
@@ -202,7 +208,7 @@ function describeShift(shift: Partial<Emotion>): string {
 
 const emotionDefaultStyle: Record<EmotionPreset, StyleId> = {
   calm: "ambient", dreamy: "ambient", sad: "lofi", nostalgic: "lofi", romantic: "lofi", happy: "house",
-  energetic: "house", tense: "techno", angry: "techno", dark: "techno", epic: "cinematic", mysterious: "cinematic",
+  energetic: "house", tense: "techno", angry: "metal", dark: "techno", epic: "cinematic", mysterious: "cinematic",
 };
 
 function nearestPreset(emotion: Emotion): EmotionPreset {

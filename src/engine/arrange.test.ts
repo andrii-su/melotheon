@@ -112,3 +112,15 @@ describe("sampled instruments", () => {
     expect(plan.tracks.map((track) => track.bars)).toEqual(compose(jazz).tracks.map((track) => track.bars));
   });
 });
+
+describe("metal", () => {
+  it("composes a valid plan with distorted guitar power chords", () => {
+    const plan = compose({ ...request, styles: [{ at: 0, mix: { metal: 1 } }], emotion: createJourney(emotionPresets.angry, emotionPresets.epic, "arc") });
+    expect(MusicPlanV2Schema.safeParse(plan).success).toBe(true);
+    const chords = plan.tracks.find((track) => track.role === "chords")!;
+    expect(chords.timbre.sound).toBe("gm_distortion_guitar");
+    const voiced = chords.bars.flatMap((bar) => bar.events).filter((event) => event.pitches.length > 1);
+    expect(voiced.length).toBeGreaterThan(0);
+    for (const event of voiced) expect(event.pitches[1] - event.pitches[0]).toBe(7);
+  });
+});
