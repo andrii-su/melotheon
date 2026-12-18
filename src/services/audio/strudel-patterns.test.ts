@@ -64,6 +64,21 @@ describe("rolls and glides", () => {
   });
 });
 
+describe("sound ranges", () => {
+  it("folds notes above a sound's top pitch down by octaves, for the sample and its synth fallback", () => {
+    const timeline = { chord: "i", style: "Phonk", mode: "phrygian" as const, energy: 1, tension: 0, valence: 0, arousal: 1, motif: [] };
+    const high = { level: 1, cutoff: 4000, events: [{ step: 0, length: 4, pitches: [96], velocity: 1 }, { step: 4, length: 4, pitches: [72], velocity: 1 }] };
+    const plan: MusicPlanV2 = {
+      version: 2, title: "Cowbell", bpm: 140, swing: 0, key: "C phrygian", seed: "s", bars: 1,
+      sections: [{ kind: "drop", startBar: 0, bars: 1 }], timeline: [timeline],
+      tracks: [{ id: "arp", role: "arp", gain: 0.3, bars: [high], timbre: { waveform: "square", sound: "gm_agogo", attack: 0, decay: 0.1, sustain: 0.1, release: 0.1 } }],
+    };
+    const [arp] = compileTracksV2(plan);
+    expect(arp.bars[0].notes).toBe("[84@4 72@4 ~@8]");
+    expect(arp.sound?.pitches).toEqual([72, 84]);
+  });
+});
+
 describe("sampled instruments", () => {
   it("writes drum hits with the same structure as the notes", () => {
     expect(barHits(bar, "bassdrum1")).toBe("[bassdrum1@4 ~@4 bassdrum1@8]");

@@ -101,9 +101,18 @@ function compileSound(name: SoundId, bars: readonly MusicBar[]): CompiledSound {
   return { name, kind, variant, gain, pitches };
 }
 
+/** Fold pitches above `maxPitch` down by octaves, so a sound with a short range still loads. */
+function withinRange(bars: readonly MusicBar[], maxPitch: number | undefined): readonly MusicBar[] {
+  if (maxPitch === undefined) return bars;
+  const fold = (pitch: number) => pitch > maxPitch ? pitch - 12 * Math.ceil((pitch - maxPitch) / 12) : pitch;
+  return bars.map((bar) => ({ ...bar, events: bar.events.map((event) => ({ ...event, pitches: event.pitches.map(fold) })) }));
+}
+
 /** Compile every v2 track into per-bar note, velocity and cutoff data. */
 export function compileTracksV2(plan: MusicPlanV2): CompiledTrackV2[] {
-  return plan.tracks.map((track) => {
+  return plan.tracks.map((planned) => {
+    const range = planned.timbre.sound === undefined ? undefined : soundInfo(planned.timbre.sound).maxPitch;
+    const track = { ...planned, bars: withinRange(planned.bars, range) };
     const sound = track.timbre.sound === undefined ? undefined : compileSound(track.timbre.sound, track.bars);
     const drumSound = sound?.kind === "drum" ? sound.name : undefined;
     const glides = track.bars.some((bar) => bar.events.some((event) => event.glide !== undefined));
