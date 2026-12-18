@@ -6,7 +6,8 @@ name: a2a spike (CPU)
 on:
   push:
     branches: [spike/a2a]
-    paths: ["spikes/a2a/**", ".github/workflows/a2a-spike.yml"]
+    # Only changes to the runner inputs re-run the models (about 30 min each).
+    paths: ["spikes/a2a/run-models.sh", "spikes/a2a/clips.json", "spikes/a2a/audio_tools.py", "spikes/a2a/audio/draft-*.mp3"]
 
 permissions:
   contents: read

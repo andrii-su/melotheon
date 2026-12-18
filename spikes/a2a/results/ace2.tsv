@@ -1,0 +1,11 @@
+model	clip	setting	wall_s	peak_rss_mb	status	similarity
+ace2	lofi-house	cover-nofsq	268	14059	ok	rhythm=0.95	harmony=0.99	key=1.00	beat_at_bpm=1.00
+ace2	lofi-house	repaint whole clip, strength 0.5	320	11083	ok	rhythm=0.16	harmony=0.56	key=0.91	beat_at_bpm=0.94
+ace2	lofi-house	repaint whole clip, strength 0.8	271	14055	ok	rhythm=0.16	harmony=0.56	key=0.91	beat_at_bpm=0.94
+ace2	metal	cover-nofsq	290	13636	ok	rhythm=0.92	harmony=0.99	key=1.00	beat_at_bpm=1.00
+ace2	metal	repaint whole clip, strength 0.5	301	10759	ok	rhythm=0.09	harmony=0.69	key=0.95	beat_at_bpm=1.00
+ace2	metal	repaint whole clip, strength 0.8	292	10768	ok	rhythm=0.09	harmony=0.69	key=0.95	beat_at_bpm=1.00
+ace2	ambient	cover-nofsq	264	12457	ok	rhythm=0.86	harmony=0.99	key=1.00	beat_at_bpm=0.64
+ace2	ambient	repaint whole clip, strength 0.5	270	11009	ok	rhythm=0.01	harmony=0.52	key=0.75	beat_at_bpm=0.71
+ace2	ambient	repaint whole clip, strength 0.8	264	10867	ok	rhythm=0.01	harmony=0.52	key=0.75	beat_at_bpm=0.71
+ace2	metal	cover strength 1.0, mem_saver	276	12006	ok	rhythm=0.13	harmony=0.75	key=0.96	beat_at_bpm=1.00

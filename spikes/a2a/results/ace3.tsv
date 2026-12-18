@@ -1,0 +1,7 @@
+model	clip	setting	wall_s	peak_rss_mb	status	similarity
+ace3	lofi-house	cover-nofsq, strength 0.6	273	14082	ok	rhythm=0.69	harmony=0.96	key=1.00	beat_at_bpm=1.00
+ace3	lofi-house	cover-nofsq, strength 0.3	336	11098	ok	rhythm=0.47	harmony=0.85	key=0.97	beat_at_bpm=0.82
+ace3	lofi-house	cover-nofsq, cover_noise_strength 0.5	253	14081	ok	rhythm=0.96	harmony=0.99	key=1.00	beat_at_bpm=1.00
+ace3	metal	cover-nofsq, strength 0.6	305	13637	ok	rhythm=0.79	harmony=0.97	key=1.00	beat_at_bpm=1.00
+ace3	metal	cover-nofsq, strength 0.3	310	11077	ok	rhythm=0.30	harmony=0.89	key=0.99	beat_at_bpm=0.81
+ace3	metal	cover-nofsq, cover_noise_strength 0.5	279	10731	ok	rhythm=0.94	harmony=0.99	key=1.00	beat_at_bpm=1.00

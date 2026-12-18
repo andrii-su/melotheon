@@ -1,0 +1,8 @@
+ace1: cpu: AMD EPYC 9V45 96-Core Processor, 4 threads; ram: 15 GiB
+ace1: download: 5899 MB in 52 s
+ace2: cpu: INTEL(R) XEON(R) PLATINUM 8573C, 4 threads; ram: 15 GiB
+ace2: download: 5899 MB in 117 s
+mrt3: cpu: AMD EPYC 9V45 96-Core Processor, 4 threads; ram: 15 GiB
+mrt3: download: 3429 MB in 19 s
+ace3: cpu: AMD EPYC 9V74 80-Core Processor, 4 threads; ram: 15 GiB
+ace3: download: 5899 MB in 72 s

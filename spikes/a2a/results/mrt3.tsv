@@ -1,0 +1,7 @@
+model	clip	setting	wall_s	peak_rss_mb	status	similarity
+mrt3	lofi-house	target_role bass+drums	167	3422	ok	rhythm=0.08	harmony=0.54	key=0.89	beat_at_bpm=1.00
+mrt3	lofi-house	mix vs full draft	-	-	ok	rhythm=0.17	harmony=0.80	key=0.98	beat_at_bpm=1.00
+mrt3	metal	target_role bass+drums	151	3420	ok	rhythm=0.09	harmony=0.75	key=0.96	beat_at_bpm=0.79
+mrt3	metal	mix vs full draft	-	-	ok	rhythm=0.09	harmony=0.89	key=0.99	beat_at_bpm=0.69
+mrt3	ambient	target_role bass+drums	148	3420	ok	rhythm=0.08	harmony=0.68	key=0.90	beat_at_bpm=1.00
+mrt3	ambient	mix vs full draft	-	-	ok	rhythm=0.04	harmony=0.79	key=0.94	beat_at_bpm=1.00
