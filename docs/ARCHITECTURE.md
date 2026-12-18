@@ -94,8 +94,9 @@ and per-decision forks, so equal requests give equal plans.
   16 keyframes (Ramer–Douglas–Peucker, endpoints kept) and `pathTimeline`
   turns them into a style timeline, each segment's share of the piece equal
   to its share of the path's length; it adds samples between keyframes (up
-  to 16) so the music passes through the stars the path crosses, matching
-  the playback dot. `StudioSettings.stylePath` holds the
+  to 16, each where the crossfade misses the map most) so the music passes
+  through the stars the path crosses, matching the playback dot. Every style
+  needs a family in `styleFamilies` (the type enforces it). `StudioSettings.stylePath` holds the
   drawn path; prompts and endless evolution clear it. The mood's tempo is
   clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`).
   Optional profile fields add rhythm the sixteen-step patterns cannot hold:
