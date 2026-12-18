@@ -10,7 +10,16 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 |------|--------|
 | 1. Breaks | merged (#35): 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × all styles |
 | 2. Seeking | #36: ±8 bars, timeline click/keys, restart from bar N |
-| 3. Effects | next: prototype live control first |
+| 3. Effects | #37 |
+| 4. Genres | #38 |
+| Genre map | `feat/genre-map` (spec `docs/superpowers/specs/2026-12-18-genre-map-design.md`): owner decision, replaces the style sliders (and the earlier genre-chips idea). Independent of #37/#38/#39 |
+
+Genre map follow-ups:
+- When #38 merges, add its genres to `styleFamilies` in `engine/genre-map.ts`
+  (hip hop, trap, drill, phonk → hiphop; deathcore → heavy; pop, funk,
+  reggaeton → groove) and retake `docs/screenshots/genre-map-*.png`.
+- Playback in the browser needs #39 (superdough 1.4 closed our AudioContext);
+  the map was checked with that fix applied locally.
 
 Open questions (recommendation first; work continues meanwhile):
 - **AI model on phones and size.** skytnt/midi-model ONNX is fp32 (~936 MB).
