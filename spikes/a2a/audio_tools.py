@@ -20,9 +20,11 @@ def resample(data: np.ndarray, rate: int, target: int) -> np.ndarray:
 
 def main() -> None:
     command, *args = sys.argv[1:]
-    if command == "wav":  # wav IN.mp3 OUT.wav
+    if command == "wav":  # wav IN.mp3 OUT.wav: 48 kHz model input (audio.cpp resamples only with libsoxr)
+        import soxr
+
         data, rate = sf.read(args[0], always_2d=True)
-        sf.write(args[1], data, rate, subtype="PCM_16")
+        sf.write(args[1], soxr.resample(data, rate, 48000, quality="VHQ"), 48000, subtype="PCM_16")
     elif command == "mp3":  # mp3 IN.wav OUT.mp3
         data, rate = sf.read(args[0], always_2d=True)
         sf.write(args[1], normalise(data), rate, format="MP3", subtype="MPEG_LAYER_III", compression_level=0.45)

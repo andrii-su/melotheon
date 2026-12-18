@@ -27,7 +27,7 @@ jobs:
         run: |
           command -v /usr/bin/time || (sudo apt-get update -q && sudo apt-get install -y -q time)
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install -q soundfile==0.14.0 numpy==2.5.5
+          "$RUNNER_TEMP/venv/bin/pip" install -q soundfile==0.14.0 numpy==2.5.5 soxr==1.2.0
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           df -h / "$RUNNER_TEMP"; free -g
       - name: Run ${{ matrix.model }}
