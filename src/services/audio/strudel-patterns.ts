@@ -2,7 +2,8 @@
  * Encode MusicPlan v2 bars as Strudel mini-notation.
  *
  * Each bar becomes one sixteen-step sequence where `@n` stretches an event or
- * rest over n steps, and chords are written `[a,b,c]`. Bars stay separate
+ * rest over n steps, chords are written `[a,b,c]`, and a rolled event repeats
+ * its token inside its span (`[80 80 80]@2`). Bars stay separate
  * strings: the session joins them with Strudel's `cat` (one bar per cycle).
  * A single `<bar1 bar2 …>` string would be equivalent, but Strudel's
  * mini-notation alternation slows down sharply with many children (measured
@@ -20,7 +21,9 @@ function sequence(bar: MusicBar, token: (event: MusicBar["events"][number]) => s
   let cursor = 0;
   for (const event of bar.events) {
     if (event.step > cursor) parts.push(`${rest}@${event.step - cursor}`);
-    parts.push(`${token(event)}@${event.length}`);
+    const value = token(event);
+    const played = event.roll === undefined ? value : `[${Array.from({ length: event.roll }, () => value).join(" ")}]`;
+    parts.push(`${played}@${event.length}`);
     cursor = event.step + event.length;
   }
   if (cursor < STEPS) parts.push(`${rest}@${STEPS - cursor}`);
@@ -51,6 +54,15 @@ export function barHits(bar: MusicBar, sound: SoundId): string {
   return sequence(bar, () => sound, "~");
 }
 
+/**
+ * Mini-notation for a bar's pitch glides (superdough `penv`, in semitones) with
+ * the same structure as {@link barNotes}; events without a glide get 0 so
+ * they do not bend.
+ */
+export function barGlides(bar: MusicBar): string {
+  return sequence(bar, (event) => String(event.glide ?? 0), "0");
+}
+
 /** One bar of a compiled v2 track: mini-notation for notes and velocities, and a cutoff. */
 export interface CompiledBar {
   readonly notes: string;
@@ -58,6 +70,8 @@ export interface CompiledBar {
   readonly cutoff: number;
   /** One-shot triggers for a drum sample (see {@link barHits}); only on tracks with a drum `sound`. */
   readonly hits?: string;
+  /** Pitch glides (see {@link barGlides}); only on tracks where some note glides. */
+  readonly glide?: string;
 }
 
 /** A sampled instrument for a compiled track. */
@@ -92,6 +106,7 @@ export function compileTracksV2(plan: MusicPlanV2): CompiledTrackV2[] {
   return plan.tracks.map((track) => {
     const sound = track.timbre.sound === undefined ? undefined : compileSound(track.timbre.sound, track.bars);
     const drumSound = sound?.kind === "drum" ? sound.name : undefined;
+    const glides = track.bars.some((bar) => bar.events.some((event) => event.glide !== undefined));
     return {
       instrument: track.timbre.waveform,
       gain: track.gain,
@@ -102,6 +117,7 @@ export function compileTracksV2(plan: MusicPlanV2): CompiledTrackV2[] {
       bars: track.bars.map((bar) => ({
         notes: barNotes(bar), velocity: barVelocities(bar), cutoff: bar.cutoff,
         ...(drumSound === undefined ? {} : { hits: barHits(bar, drumSound) }),
+        ...(glides ? { glide: barGlides(bar) } : {}),
       })),
       ...(sound === undefined ? {} : { sound }),
     };
