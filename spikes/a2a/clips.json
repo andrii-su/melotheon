@@ -1,0 +1,20 @@
+{
+  "lofi-house": {
+    "bpm": 100,
+    "prompt": "warm lo-fi hip hop drifting into deep house, mellow electric piano, soft drums becoming a four-on-the-floor groove, calm to energetic, instrumental",
+    "segments": [
+      [0, "warm lo-fi hip hop, mellow electric piano, dusty soft drums, calm, instrumental"],
+      [14.4, "deep house, warm electric piano chords, punchy four-on-the-floor kick, energetic, instrumental"]
+    ]
+  },
+  "metal": {
+    "bpm": 128,
+    "prompt": "heavy metal, palm-muted distorted electric guitar riffs, driving bass, live acoustic drum kit with double kick, aggressive, instrumental",
+    "segments": [[0, "heavy metal, palm-muted distorted electric guitar riffs, driving bass, live acoustic drum kit, aggressive, instrumental"]]
+  },
+  "ambient": {
+    "bpm": 75,
+    "prompt": "ambient, warm evolving synth pads, delicate piano, spacious reverb, dreamy and calm, instrumental",
+    "segments": [[0, "ambient, warm evolving synth pads, delicate piano, spacious reverb, dreamy and calm, instrumental"]]
+  }
+}
