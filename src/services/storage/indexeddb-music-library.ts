@@ -21,6 +21,18 @@ export const LIBRARY_MIGRATIONS: readonly Migration[] = [
       .createObjectStore(LIBRARY_STORES.history, { keyPath: "id" })
       .createIndex(HISTORY_BY_CREATED_AT, "createdAt");
   },
+  // v2: presets carry mixer settings; older presets get an empty mixer.
+  (_database, transaction) => {
+    const presets = transaction.objectStore(LIBRARY_STORES.presets);
+    const request = presets.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const record = cursor.value as Record<string, unknown>;
+      if (record.mixer === undefined) cursor.update({ ...record, mixer: {} });
+      cursor.continue();
+    };
+  },
 ];
 
 export type LibraryStore = typeof LIBRARY_STORES[keyof typeof LIBRARY_STORES];

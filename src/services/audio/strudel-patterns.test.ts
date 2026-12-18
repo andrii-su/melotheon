@@ -100,5 +100,7 @@ describe("sampled instruments", () => {
     expect(chords.bars[0].hits).toBeUndefined();
     expect(kick.sound).toMatchObject({ name: "bassdrum1", kind: "drum", pitches: [] });
     expect(kick.bars[0].hits).toBe("[bassdrum1@4 ~@4 bassdrum1@8]");
+    // Each track keeps its role, so the mixer can address it while playing.
+    expect([chords.role, kick.role]).toEqual(["chords", "kick"]);
   });
 });

@@ -5,7 +5,22 @@ declare module "@strudel/web" {
     s(instrument: string): Pattern;
     gain(value: number): Pattern;
     velocity(value: number | string): Pattern;
-    lpf(value: number | string): Pattern;
+    lpf(value: number | string | Pattern): Pattern;
+    /** Superdough orbit (output bus with its own reverb and delay). */
+    orbit(index: number): Pattern;
+    // Live effect controls; a signal pattern is read at query time.
+    postgain(value: Pattern): Pattern;
+    room(value: Pattern): Pattern;
+    roomsize(value: Pattern): Pattern;
+    delay(value: Pattern): Pattern;
+    delaytime(value: Pattern): Pattern;
+    delayfeedback(value: Pattern): Pattern;
+    distort(value: Pattern): Pattern;
+    shape(value: Pattern): Pattern;
+    crush(value: Pattern): Pattern;
+    hpf(value: Pattern): Pattern;
+    phaser(value: Pattern): Pattern;
+    pan(value: Pattern): Pattern;
     attack(seconds: number): Pattern;
     decay(seconds: number): Pattern;
     sustain(level: number): Pattern;
@@ -51,6 +66,10 @@ declare module "@strudel/web" {
   /** Load (and cache) the sample buffer a hap value would play. */
   export function getSampleBuffer(value: { s: string; n?: number; note?: number }, bank: unknown): Promise<unknown>;
   export function getAudioContext(): AudioContext;
+  /** A continuous pattern whose value `read` returns at query time (`undefined` leaves a control unset). */
+  export function signal(read: () => number | undefined): Pattern;
+  /** Superdough's output graph; `destinationGain` feeds the audio context's destination. */
+  export function getSuperdoughAudioController(): { output: { destinationGain: GainNode } };
 }
 
 // Narrow declarations for @strudel/soundfonts 1.3 (General MIDI soundfonts).

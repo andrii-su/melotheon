@@ -150,7 +150,14 @@ time; nobody has listened to the output yet.
 4. **Arrangement:** length in bars, tempo (auto from style and emotion, or
    fixed), volume, seed and **New variation**, and per-instrument emphasis
    (auto → more → off).
-5. **Timeline:** sections, energy and tension curves, instrument activity and
+5. **Effects and mix:** per instrument an effect preset (Dry, Atmosphere,
+   Overdrive, Lo-fi tape, Telephone, Wide) with an amount, volume, mute and
+   solo. Styles bring defaults (metal guitars overdriven, ambient pads in
+   reverb, lo-fi on tape); "Reset to style" drops your change. Everything
+   applies live while playing and never changes the composition. Presets
+   keep the instrument's level, and a soft clipper on the master keeps loud
+   settings from clipping.
+6. **Timeline:** sections, energy and tension curves, instrument activity and
    per-bar chord, mode, style and motif changes; a playhead follows playback.
 
 Play composes the current settings; while playing, changed settings can be
