@@ -150,8 +150,8 @@ export function planTonics(rng: Rng, kinds: readonly SectionKind[], tonic: numbe
   kinds.forEach((kind, index) => {
     const move = changes.get(index);
     if (move !== undefined) current = mod(current + move, 12);
-    // The outro returns home unless the piece ends on the lifted last drop.
-    if (kind === "outro" && index === kinds.length - 1 && !changes.has(lastDrop)) current = tonic;
+    // The outro always returns home: endless mode continues from the final key, so a lift must not carry over.
+    if (kind === "outro" && index === kinds.length - 1) current = tonic;
     tonics[index] = current;
   });
   return tonics;
