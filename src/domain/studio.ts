@@ -4,12 +4,13 @@
  */
 import type { CompositionRequest } from "../engine/arrange";
 import {
-  clampEmotion, createJourney, emotionPresets, mixEmotion, neutralEmotion, sampleCurve,
+  createJourney, emotionPresets, sampleCurve,
   type Emotion, type EmotionCurve, type JourneyShape,
 } from "../engine/emotion";
 import type { MusicIntent } from "../engine/prompt";
-import { createRng, type Rng } from "../engine/random";
-import { normalizeMix, styleIds, type Role, type StyleMix, type StyleTimeline } from "../engine/styles";
+import { flowAt, flowEmotion, flowMix, flowShape, flowTonic } from "../engine/flow";
+import { createRng } from "../engine/random";
+import { normalizeMix, type Role, type StyleMix, type StyleTimeline } from "../engine/styles";
 
 /** Everything the studio UI edits. */
 export interface StudioSettings {
@@ -31,6 +32,8 @@ export interface StudioSettings {
   readonly volume: number;
   readonly roles: Partial<Record<Role, number>>;
   readonly title: string | null;
+  /** Sampled instruments where styles define them, or synth only. */
+  readonly instruments: "sampled" | "synth";
 }
 
 /** Initial studio settings. */
@@ -49,6 +52,7 @@ export const defaultStudioSettings: StudioSettings = {
   volume: 0.65,
   roles: {},
   title: null,
+  instruments: "sampled",
 };
 
 /** True when a mix has at least one positive weight. */
@@ -83,6 +87,7 @@ export function toCompositionRequest(settings: StudioSettings): CompositionReque
     tonic: settings.tonic ?? undefined,
     volume: settings.volume,
     roles,
+    instruments: settings.instruments,
   };
 }
 
@@ -118,61 +123,36 @@ export function applyIntent(settings: StudioSettings, intent: MusicIntent): Stud
   };
 }
 
-function driftEmotion(rng: Rng, from: Emotion): Emotion {
-  // Random walk on every axis, pulled a little toward neutral so it never sticks at an extreme.
-  const walked = clampEmotion({
-    valence: from.valence + (rng.next() - 0.5) * 0.5,
-    arousal: from.arousal + (rng.next() - 0.5) * 0.5,
-    tension: from.tension + (rng.next() - 0.5) * 0.5,
-    brightness: from.brightness + (rng.next() - 0.5) * 0.5,
-    density: from.density + (rng.next() - 0.5) * 0.5,
-  });
-  return mixEmotion(walked, neutralEmotion, 0.2);
-}
-
-function driftMix(rng: Rng, from: StyleMix): StyleMix {
-  const next: StyleMix = {};
-  for (const [id, weight] of normalizeMix(from)) {
-    if (weight * 0.8 >= 0.1) next[id] = weight * 0.8;
-  }
-  if (rng.chance(0.6)) {
-    const newcomer = rng.pick(styleIds);
-    next[newcomer] = (next[newcomer] ?? 0) + 0.3 + 0.4 * rng.next();
-  }
-  // Keep the three heaviest styles so blends stay recognisable, normalised so weights stay within 0–1.
-  const kept = Object.fromEntries(Object.entries(next).sort((a, b) => b[1] - a[1]).slice(0, 3)) as StyleMix;
-  return Object.fromEntries(normalizeMix(kept)) as StyleMix;
-}
-
 /**
  * Derive the settings for the next cycle of an endlessly evolving piece.
  *
- * The new journey starts where the previous one ended and drifts to a nearby
- * emotion; the style mix continues from the previous end mix and drifts; the
- * key is kept, occasionally moving a fourth or fifth. Deterministic for the
- * same settings, cycle and tonic. It starts from the current settings, so
- * edits not yet applied to playback carry into the next cycle.
+ * Cycles follow the session's flow (`engine/flow`): chapters of four cycles
+ * whose energy rises, builds, peaks and settles, each new chapter moving the
+ * style to a related genre and possibly to a new key. The new journey starts
+ * where the previous one ended, the style mix continues from the previous end
+ * mix, and the key continues from where the previous cycle ended. Deterministic
+ * for the same settings, cycle and tonic. It starts from the current settings,
+ * so edits not yet applied to playback carry into the next cycle.
  *
  * @param settings - Settings of the cycle that is ending.
  * @param cycle - 1 for the first continuation, 2 for the next, …
- * @param tonic - Tonic pitch class of the cycle that is ending.
+ * @param endTonic - Tonic pitch class the ending cycle finished in (it may have modulated).
  */
-export function evolveSettings(settings: StudioSettings, cycle: number, tonic: number): StudioSettings {
+export function evolveSettings(settings: StudioSettings, cycle: number, endTonic: number): StudioSettings {
   const baseSeed = settings.seed.split("~")[0] || "melotheon";
   const rng = createRng(`${baseSeed}:evolve:${cycle}`);
+  const point = flowAt(cycle);
   const startEmotion = sampleCurve(emotionCurve(settings), 1);
   const startMix = hasStyles(settings.endMix) ? settings.endMix : settings.startMix;
-  const shape = rng.weighted<JourneyShape>([["linear", 2], ["arc", 2], ["wave", 1], ["return", 1]]);
-  const modulation = rng.chance(0.3) ? rng.pick([5, 7]) : 0;
   return {
     ...settings,
     seed: `${baseSeed}~${cycle}`,
     startEmotion,
-    endEmotion: driftEmotion(rng.fork("emotion"), startEmotion),
-    shape,
+    endEmotion: flowEmotion(rng.fork("emotion"), startEmotion, point),
+    shape: flowShape(rng.fork("shape"), point),
     promptCurve: null,
     startMix,
-    endMix: driftMix(rng.fork("styles"), startMix),
-    tonic: (tonic + modulation) % 12,
+    endMix: flowMix(rng.fork("styles"), startMix, point),
+    tonic: flowTonic(rng.fork("key"), endTonic, point),
   };
 }

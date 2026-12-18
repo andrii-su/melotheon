@@ -6,7 +6,7 @@ research Hugging Face models.
 
 ## Summary for the morning
 
-Ten PRs, all with typecheck, tests and build passing. Merge the stack in
+Ten PRs overnight plus four the next day (#29–#32), all with typecheck, tests and build passing. Merge the stack in
 order; each PR's description lists its base.
 
 | PR | Branch | Base | What |
@@ -18,12 +18,19 @@ order; each PR's description lists its base.
 | #22 | `feat/generative-ui` | #21 | Studio UI: prompt, style mixer, emotion pad, arrangement, timeline, playhead |
 | #24 | `feat/endless-evolution` | #22 | "Evolve endlessly": drifting continuations instead of a loop |
 | #26 | `feat/gapless-evolution` | #24 | Gapless endless hand-over: next plan queued on the running scheduler, tempo switched at the boundary |
+| #29 | `feat/sampled-instruments` | #26 | Sampled instruments per style (GM soundfonts, drum machines, VCSL, piano from Strudel's CDN), synth fallback |
+| #30 | `feat/metal-styles` | #29 | Heavy Metal, Thrash, Doom: power-chord riffs, distorted guitars, per-style role levels |
+| #31 | `feat/evolving-harmony` | #30 | Harmony develops phrase by phrase across the piece; modulations by length |
+| #32 | `feat/endless-flow` | #31 | Endless mode: chapters with an energy arc, genre journey, key per chapter |
 | #25 | `fix/prompt-segment-splitting` | #21 | Parser: split "from … to" / "від … до" only when both sides name music |
 | #23 | `feat/model-provider-contract` | #20 | AI model provider contracts and a MIDI → plan quantiser |
 | #18 | `docs/huggingface-models` | `main` | Hugging Face model comparison and recommendation |
 
-Base branches were updated by merge commits, not rebases (force pushes are
-blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
+#17–#26 reached `main`. #23, #25 and #29–#32 were merged into their base
+branches after those had already merged, so they never reached `main`; one
+PR (`feat/engine-stack-to-main`) merges those branches into `main` and fixes
+CI. Lesson: with stacked PRs, merge bottom-up and let GitHub retarget each
+PR to `main` (deleting the merged base branch does this) before merging it.
 
 ### How it was checked
 
@@ -45,8 +52,11 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 
 ### Not verified
 
-- **Nobody has listened to it.** Levels, timbres, the noise-based drums and
-  style character need tuning by ear.
+- **Nobody has listened to it.** Sample gains were matched to the synth by
+  measured RMS in headless Chromium, not by ear; timbres and style character
+  need tuning by ear.
+- Desktop app: the Tauri CSP blocks the sample hosts and the soundfont
+  loader's `eval`, so it falls back to synth until the CSP is widened.
 - Browsers other than headless Chromium; mobile layout beyond CSS breakpoints.
 - Hugging Face browser speeds (estimates in the doc); no model was downloaded.
 
@@ -55,9 +65,12 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 1. **Old v1 composer UI was removed in #22.** The engine's style blending
    supersedes it; v1 plans stay valid in the schema. Recommended: keep it
    removed. If you want it back as a "simple loop" mode, it is in git history.
-2. **Drum sounds.** Drums use synths and noise (no samples), as before.
-   Recommended next: optional small sample pack (e.g. Strudel's default
-   drum machines) behind a setting, since synth drums are the weakest part.
+2. **Drum sounds.** Resolved in #29 with sampled kits (setting "Real
+   instrument samples", on by default). Licences are mixed (VCSL CC0,
+   Salamander piano CC-BY 3.0, GM soundfonts and drum machines of varied
+   origin): fine for listening, check before shipping recordings. Strudel
+   caches a failed fetch, so a sound that failed once stays synth until
+   reload. NSynth (Hugging Face) is a later option for more timbres.
 3. **Endless hand-over gap.** Resolved in #26: the next plan is queued on
    the running scheduler (verified: downbeat within ~10 ms of the boundary,
    no dropped notes, even with tempo changes). The tempo switch reads
@@ -76,4 +89,7 @@ blocked). After #17 merges, GitHub retargets #19 to `main`, and so on.
 - Listen-test and tune styles, levels and drum sounds.
 - Save studio settings as presets once #16 lands.
 - Prompt parser: more vocabulary (the "from … to …" over-splitting is fixed in #25).
-- CI (#15 from another session) will run these tests on PRs.
+- CI (#15) runs typecheck, tests and build on PRs. Most open Dependabot PRs
+  are major bumps (Vite 8, Vitest 5, TypeScript 7, @vitejs/plugin-react 6);
+  they need their own migration PRs, and `@strudel/web` must move together
+  with `@strudel/soundfonts` (see CLAUDE.md).

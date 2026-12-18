@@ -17,7 +17,8 @@ import {
 } from "./emotion";
 import type { NoteEvent } from "./events";
 import { arcAt, generateForm, MAX_BARS, MIN_BARS, PHRASE_BARS, type ArcPoint, type Section, type SectionKind } from "./form";
-import { generateProgression, stabilizeChords, type Cadence } from "./harmony";
+import { stabilizeChords, type Cadence } from "./harmony";
+import { developProgression, planTonics } from "./harmonic-plan";
 import { developPhrase, type PhraseBar } from "./melody";
 import { generateMotif, mutateMotif, type Motif } from "./motif";
 import {
@@ -42,6 +43,8 @@ export const CompositionRequestSchema = z.strictObject({
   /** Tonic pitch class 0–11; otherwise chosen from the seed. */
   tonic: z.number().int().min(0).max(11).optional(),
   volume: z.number().min(0).max(1),
+  /** "synth" plays only synth waveforms; otherwise styles may use sampled instruments. */
+  instruments: z.enum(["sampled", "synth"]).optional(),
   /** Per-role emphasis: 0 mutes a role, 1 is neutral, 2 strongly favours it. */
   roles: z.partialRecord(z.enum(roles), z.number().min(0).max(2)).optional()
     .refine((emphasis) => emphasis === undefined || roles.some((role) => (emphasis[role] ?? 1) > 0), {
@@ -62,8 +65,6 @@ const sectionRoleWeights: Record<SectionKind, Record<Role, number>> = {
 const roleGains: Record<Role, number> = { kick: 0.5, snare: 0.25, hat: 0.12, bass: 0.3, pad: 0.07, chords: 0.09, arp: 0.08, lead: 0.18 };
 
 const cadences: Record<SectionKind, Cadence> = { intro: "open", build: "resolve", drop: "resolve", break: "suspend", outro: "open" };
-
-const substitutes: Record<number, number> = { 0: 5, 5: 0, 3: 1, 1: 3, 4: 6, 6: 4, 2: 0 };
 
 interface BarState {
   readonly position: number;
@@ -117,27 +118,24 @@ function chooseMode(rng: Rng, style: BlendedStyle, emotional: ModeName): ModeNam
   ]));
 }
 
-function varyProgression(rng: Rng, progression: readonly Chord[]): Chord[] {
-  const index = rng.int(1, Math.max(1, progression.length - 1));
-  return progression.map((chord, position) => position === index
-    ? { root: substitutes[chord.root] ?? chord.root, size: chord.size }
-    : chord);
-}
+/** A section kind's harmonic theme and how often the kind has appeared, for varied recurrences. */
+interface ThemeMemory { readonly theme: readonly Chord[]; readonly count: number }
 
-function planProgression(rng: Rng, state: BarState, memory: Map<SectionKind, Chord[]>): Chord[] {
-  const remembered = memory.get(state.section.kind);
-  if (remembered) {
-    const progression = rng.chance(0.6) ? varyProgression(rng, remembered) : remembered;
-    memory.set(state.section.kind, progression);
-    return progression;
-  }
-  const template = rng.weighted(state.style.progressions.map(([roots, weight]): [readonly number[], number] => [roots, weight]));
-  const progression = generateProgression(rng, {
-    length: 4, tension: state.params.harmonicTension, extensions: state.style.extensions,
-    cadence: cadences[state.section.kind], templates: [template], templateBias: 0.55,
+/** The section's chords, developed phrase by phrase from its kind's theme. */
+function planProgression(rng: Rng, state: BarState, memory: Map<SectionKind, ThemeMemory>): Chord[] {
+  const { section, style } = state;
+  const remembered = memory.get(section.kind);
+  const template = rng.weighted(style.progressions.map(([roots, weight]): [readonly number[], number] => [roots, weight]));
+  const developed = developProgression(rng, {
+    phrases: Math.ceil(section.bars / PHRASE_BARS),
+    chordsPerPhrase: PHRASE_BARS * style.harmonicRhythm,
+    tension: state.params.harmonicTension, extensions: style.extensions,
+    cadence: cadences[section.kind],
+    templates: [template, ...style.progressions.map(([roots]) => roots).filter((roots) => roots !== template)],
+    theme: remembered?.theme, recurrence: remembered?.count ?? 0,
   });
-  memory.set(state.section.kind, progression);
-  return progression;
+  memory.set(section.kind, { theme: developed.theme, count: (remembered?.count ?? 0) + 1 });
+  return [...developed.chords];
 }
 
 function planSections(rng: Rng, sections: readonly Section[], states: readonly BarState[], tonic: number): SectionPlan[] {
@@ -146,8 +144,9 @@ function planSections(rng: Rng, sections: readonly Section[], states: readonly B
     density: 0.25 + 0.4 * opening.style.density, syncopation: opening.style.syncopation,
     stepwise: opening.style.stepwise, range: 9, allowed: [0, 1, 2, 3, 4, 5, 6],
   });
-  const memory = new Map<SectionKind, Chord[]>();
+  const memory = new Map<SectionKind, ThemeMemory>();
   const lastDrop = sections.map((section) => section.kind).lastIndexOf("drop");
+  const tonics = planTonics(rng.fork("keys"), sections.map((section) => section.kind), tonic, states.length);
   let motif: Motif = base;
   return sections.map((section, index) => {
     const sectionRng = rng.fork(`section-${index}`);
@@ -156,19 +155,28 @@ function planSections(rng: Rng, sections: readonly Section[], states: readonly B
     const allowed = melodicDegrees(mode, sectionRng.chance(state.style.pentatonic));
     if (index === lastDrop && index > 0) motif = base;
     else if (index > 0) motif = mutateMotif(sectionRng.fork("motif"), motif, state.params.variation * 0.6, allowed).motif;
+    const key = { tonic: tonics[index], mode };
     return {
-      key: { tonic, mode },
-      progression: stabilizeChords({ tonic, mode }, planProgression(sectionRng.fork("harmony"), state, memory)),
+      key,
+      progression: stabilizeChords(key, planProgression(sectionRng.fork("harmony"), state, memory)),
       phrase: developPhrase(sectionRng.fork("phrase"), motif, section.bars, state.params.variation, allowed),
       allowed,
     };
   });
 }
 
-function chordSlots(progression: readonly Chord[], barInSection: number, rhythm: BlendedStyle["harmonicRhythm"]): ChordSlot[] {
+/**
+ * The chords sounding in one bar. In the last phrase of a build the harmony
+ * speeds up: each bar also anticipates the next chord on beat three.
+ */
+function chordSlots(progression: readonly Chord[], barInSection: number, rhythm: BlendedStyle["harmonicRhythm"], section: Section): ChordSlot[] {
   const at = (index: number) => progression[index % progression.length];
   if (rhythm === 2) return [{ chord: at(2 * barInSection), step: 0, length: 8 }, { chord: at(2 * barInSection + 1), step: 8, length: 8 }];
   const index = rhythm === 0.5 ? Math.floor(barInSection / 2) : barInSection;
+  const accelerating = section.kind === "build" && section.bars > PHRASE_BARS && barInSection >= section.bars - PHRASE_BARS;
+  if (accelerating && at(index + 1).root !== at(index).root) {
+    return [{ chord: at(index), step: 0, length: 8 }, { chord: at(index + 1), step: 8, length: 8 }];
+  }
   return [{ chord: at(index), step: 0, length: 16 }];
 }
 
@@ -256,7 +264,7 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
     const barInSection = bar - state.section.startBar;
     if (barInSection % PHRASE_BARS === 0) active = activeRoles(state, request.roles);
     const context: BarContext = {
-      key: plan.key, slots: chordSlots(plan.progression, barInSection, state.style.harmonicRhythm),
+      key: plan.key, slots: chordSlots(plan.progression, barInSection, state.style.harmonicRhythm, state.section),
       params: state.params, style: state.style,
       isSectionEnd: barInSection === state.section.bars - 1, isBuild: state.section.kind === "build",
     };
@@ -269,7 +277,7 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
       (bars[role] ??= []).push({ events: events.map((event) => ({ ...event, pitches: [...event.pitches] })), level: state.params.loudness, cutoff: Math.round(Math.min(18000, Math.max(80, cutoff))) });
     }
     timeline.push({
-      chord: romanNumeral(plan.key, context.slots[0].chord), style: styleLabel(state.mix), mode: plan.key.mode,
+      chord: romanNumeral(plan.key, context.slots[0].chord), style: styleLabel(state.mix), mode: plan.key.mode, key: keyName(plan.key),
       energy: state.arc.energy, tension: state.emotion.tension, valence: state.emotion.valence,
       arousal: state.emotion.arousal, motif: [...phraseBar.applied],
     });
@@ -278,8 +286,10 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
   const tracks: MusicTrackV2[] = roles
     .filter((role) => bars[role]!.some((entry) => entry.events.length > 0))
     .map((role) => {
-      const { brightness: _unused, ...timbre } = overall.timbres[role];
-      return { id: role, role, timbre, gain: roleGains[role] * request.volume, bars: bars[role]! };
+      const { brightness: _unused, sound, ...synth } = overall.timbres[role];
+      const timbre = sound !== undefined && request.instruments !== "synth" ? { ...synth, sound } : synth;
+      const gain = Math.min(1, roleGains[role] * overall.levels[role] * request.volume);
+      return { id: role, role, timbre, gain, bars: bars[role]! };
     });
   const opening = plans[0].key;
   return MusicPlanV2Schema.parse({

@@ -14,7 +14,7 @@ function session() {
   const runtime: StrudelSession = {
     resume: async () => {},
     start: async () => { playing = true; starts++; },
-    continueWith: (next) => {
+    continueWith: async (next) => {
       if (!playing) throw new Error("Nothing is playing");
       continued.push(next);
       return 2.5;
@@ -121,6 +121,29 @@ describe("StrudelAudioEngine lifecycle", () => {
     release.resolve();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     expect(audio.playing()).toBe(false);
+  });
+
+  it("cancels a start that is still loading as soon as a newer play arrives", async () => {
+    const audio = session();
+    const started = deferred<void>();
+    const release = deferred<void>();
+    const start = audio.runtime.start;
+    let stops = 0;
+    const stop = audio.runtime.stop;
+    audio.runtime.stop = () => { stops++; stop(); };
+    audio.runtime.start = async (compiled) => { started.resolve(); await release.promise; await start(compiled); };
+    const engine = new StrudelAudioEngine(async () => audio.runtime);
+    const first = engine.play(plan).catch((error: unknown) => error);
+    await started.promise;
+    const before = stops;
+    const second = engine.play(plan);
+    // The session is told to stop before the first start finishes loading.
+    expect(stops).toBe(before + 1);
+    release.resolve();
+    await expect(first).resolves.toMatchObject({ name: "AbortError" });
+    audio.runtime.start = start;
+    await second;
+    expect(audio.playing()).toBe(true);
   });
 
   it("allows retry after initialization fails", async () => {

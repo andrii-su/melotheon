@@ -95,3 +95,47 @@ describe("compose", () => {
     expect(plan.tracks.length).toBeGreaterThan(0);
   });
 });
+
+describe("sampled instruments", () => {
+  const jazz: CompositionRequest = { ...request, styles: [{ at: 0, mix: { jazz: 1 } }] };
+  const soundOf = (plan: ReturnType<typeof compose>, role: string) => plan.tracks.find((track) => track.role === role)?.timbre.sound;
+
+  it("uses the style's recorded instruments by default", () => {
+    const plan = compose(jazz);
+    expect(soundOf(plan, "bass")).toBe("gm_acoustic_bass");
+    expect(soundOf(plan, "chords")).toBe("piano");
+  });
+
+  it("keeps synth waveforms only when synth instruments are requested", () => {
+    const plan = compose({ ...jazz, instruments: "synth" });
+    expect(plan.tracks.every((track) => track.timbre.sound === undefined)).toBe(true);
+    expect(plan.tracks.map((track) => track.bars)).toEqual(compose(jazz).tracks.map((track) => track.bars));
+  });
+});
+
+describe("metal", () => {
+  it("composes a valid plan with distorted guitar power chords", () => {
+    const plan = compose({ ...request, styles: [{ at: 0, mix: { metal: 1 } }], emotion: createJourney(emotionPresets.angry, emotionPresets.epic, "arc") });
+    expect(MusicPlanV2Schema.safeParse(plan).success).toBe(true);
+    const chords = plan.tracks.find((track) => track.role === "chords")!;
+    expect(chords.timbre.sound).toBe("gm_distortion_guitar");
+    const voiced = chords.bars.flatMap((bar) => bar.events).filter((event) => event.pitches.length > 1);
+    expect(voiced.length).toBeGreaterThan(0);
+    for (const event of voiced) expect(event.pitches[1] - event.pitches[0]).toBe(7);
+  });
+});
+
+describe("harmony over the piece", () => {
+  it("keeps developing in long pieces instead of cycling one progression", () => {
+    const plan = compose({ ...request, bars: 128 });
+    const windows = new Set(Array.from({ length: 32 }, (_, index) =>
+      plan.timeline.slice(index * 4, index * 4 + 4).map((bar) => `${bar.key}:${bar.chord}`).join(" ")));
+    expect(windows.size).toBeGreaterThan(16);
+  });
+
+  it("records each bar's key in the timeline", () => {
+    const plan = compose(request);
+    expect(plan.timeline.every((bar) => typeof bar.key === "string")).toBe(true);
+    expect(plan.timeline[0].key).toBe(plan.key);
+  });
+});

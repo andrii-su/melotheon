@@ -111,4 +111,37 @@ describe("parsePrompt", () => {
     expect(parsePrompt("лоуфай без джазу").intent.styles[0].mix).toEqual({ lofi: 1 });
     expect(parsePrompt("calm but not sad").intent.emotion[0].emotion).toEqual(emotionPresets.calm);
   });
+
+  it("splits from … to only between musical terms", () => {
+    const ordinary = parsePrompt("energetic from the first bar to the last, dark techno");
+    expect(ordinary.intent.emotion).toHaveLength(1);
+    expect(splitSegments("energetic from the first bar to the last, dark techno")).toHaveLength(1);
+    expect(splitSegments("від початку до кінця сумний джаз")).toHaveLength(1);
+    expect(splitSegments("from calm ambient to energetic techno")).toEqual([["calm", "ambient"], ["energetic", "techno"]]);
+  });
+
+  it("merges segments that name nothing into their neighbour", () => {
+    expect(splitSegments("get into the zone with dreamy ambient")).toEqual([["get", "the", "zone", "with", "dreamy", "ambient"]]);
+    expect(splitSegments("calm piano, then later epic drums")).toEqual([["calm", "piano"], ["epic", "drums"]]);
+  });
+});
+
+describe("metal styles", () => {
+  const mix = (prompt: string) => parsePrompt(prompt).intent.styles[0].mix;
+
+  it("reads a subgenre phrase as that subgenre, not plus heavy metal", () => {
+    expect(mix("slow doom metal")).toEqual({ doom: 1 });
+    expect(mix("thrash metal at 200 bpm")).toEqual({ thrash: 1 });
+    expect(mix("heavy metal with a touch of doom")).toEqual({ metal: 1, doom: 0.35 });
+  });
+
+  it("recognises Ukrainian metal words without catching ordinary ones", () => {
+    expect(mix("важкий дум метал")).toEqual({ doom: 1 });
+    expect(mix("треш")).toEqual({ thrash: 1 });
+    expect(parsePrompt("моя думка про метал").intent.styles[0].mix).toEqual({ metal: 1 });
+  });
+
+  it("chooses heavy metal for an angry prompt without a style", () => {
+    expect(mix("angry and loud")).toEqual({ metal: 1 });
+  });
 });

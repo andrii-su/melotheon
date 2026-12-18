@@ -7,10 +7,13 @@ the same frontend in a Tauri 2 desktop application.
 
 The Web app is a generative music studio. A seeded engine (`src/engine/`)
 composes multi-section arrangements (intro, build, drop, break, outro) that
-evolve over time: motifs mutate, progressions vary, styles crossfade, and an
+evolve over time: motifs mutate, progressions develop phrase by phrase and
+modulate in longer pieces, styles crossfade, and an
 emotion curve shapes tempo, harmony, density and timbre. Strudel plays the
-result with built-in synths. Audio starts only after pressing Play; no
-samples, API keys, or LLM calls are needed.
+result with recorded instruments where a style calls for them (piano, guitars,
+basses, sax, strings, brass, drum machines and an acoustic kit) and built-in
+synths elsewhere. Audio starts only after pressing Play; no API keys or LLM
+calls are needed.
 
 Prompts are interpreted locally by a keyword parser (English and Ukrainian).
 An LLM adapter exists behind the same interface but no backend is configured.
@@ -93,6 +96,16 @@ LLM credentials belong on a backend, never in frontend source or `VITE_*`
 environment variables. The scaffold makes no provider calls. Store local
 secrets in ignored `.env` files when a backend is introduced.
 
+Instrument samples are not stored in the repo: on Play the session fetches
+Strudel's public sample maps (tidal-drum-machines, VCSL (CC0), the Salamander
+piano (CC-BY 3.0)) from `raw.githubusercontent.com` and General MIDI
+soundfonts from `felixroos.github.io/webaudiofontdata`, then caches them in
+the browser. The soundfont loader `eval`s the fetched preset files, so those
+hosts are trusted like a script CDN. Offline, or when a sound fails to load,
+its track plays the synth voice instead. Untick "Real instrument samples" to
+use synths only. The desktop shell's CSP blocks these hosts, so it plays
+synths until that is decided.
+
 Large sample libraries, models, and rendered tracks belong outside Git.
 Local `data/`, `models/`, and `outputs/` directories are ignored.
 
@@ -120,7 +133,11 @@ time; nobody has listened to the output yet.
    then energetic house", "сумний лоуфай з трохи джазу, без барабанів").
    Interpreting fills the controls below and lists the recognised terms.
 2. **Style mix:** weights for Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
-   Cinematic and Drum & Bass; optionally crossfade to a different end mix.
+   Cinematic, Drum & Bass, Heavy Metal, Thrash and Doom; optionally crossfade
+   to a different end mix. The metal styles play palm-muted power-chord riffs
+   on distorted guitar over an acoustic kit (prompts: "heavy metal", "thrash
+   metal", "doom metal", "метал", "треш", "дум метал"; angry prompts without a
+   style default to Heavy Metal).
 3. **Emotion spectrum:** drag the start (S) and end (E) points on the
    valence/arousal pad, adjust tension, brightness and density, and choose
    the journey (hold, glide, rise to a climax, swing, go and come back).
@@ -133,8 +150,12 @@ time; nobody has listened to the output yet.
 Play composes the current settings; while playing, changed settings can be
 applied with Apply & replay. The arrangement loops at the end, unless
 **Evolve endlessly** is on: then each finished arrangement hands over to a
-continuation that starts where the emotional journey ended, drifts the
-emotion and style mix, and keeps the key (sometimes moving a fourth or fifth).
+continuation that starts where the emotional journey ended and the previous
+cycle's key. Cycles are grouped into chapters of four with an arc (rising,
+building, peak, settling) that steers energy, tension and density; each new
+chapter moves the style mix to a related genre (lo-fi → jazz or house, house
+→ techno or synthwave, metal → thrash or doom …) and may change key by a
+fourth or fifth, while cycles inside a chapter only add a touch of colour.
 The next arrangement is composed shortly before the current one ends and
 starts exactly on its last bar line, without stopping the audio.
 The controls follow the evolution. The same

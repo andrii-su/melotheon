@@ -65,6 +65,11 @@ export function ArrangementControls() {
           })}
         </div>
         {allMuted && <p className="selection-error">Every instrument is off. Turn one back on to play.</p>}
+        <label className="toggle">
+          <input type="checkbox" checked={settings.instruments === "sampled"}
+            onChange={(event) => update({ instruments: event.target.checked ? "sampled" : "synth" })} />
+          Real instrument samples (piano, guitars, sax, drum kits; loaded online, synth when offline)
+        </label>
       </fieldset>
     </section>
   );
