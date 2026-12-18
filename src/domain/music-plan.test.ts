@@ -28,3 +28,32 @@ describe("MusicPlan", () => {
     }
   });
 });
+
+describe("MusicPlan v2", () => {
+  const bar = { events: [{ step: 0, length: 16, pitches: [48, 52, 55], velocity: 0.7 }], level: 0.8, cutoff: 1200 };
+  const plan = {
+    version: 2, title: "Arc", bpm: 90, swing: 0, key: "C ionian", seed: "s", bars: 2,
+    sections: [{ kind: "intro", startBar: 0, bars: 1 }, { kind: "drop", startBar: 1, bars: 1 }],
+    tracks: [{
+      id: "pad", role: "pad", gain: 0.1, bars: [bar, bar],
+      timbre: { waveform: "sawtooth", attack: 0.5, decay: 0.2, sustain: 0.8, release: 1 },
+    }],
+    timeline: [0, 1].map(() => ({ chord: "I", style: "Ambient", mode: "ionian", energy: 0.5, tension: 0.5, valence: 0.5, arousal: 0.5, motif: [] })),
+  };
+
+  it("accepts a multi-bar arrangement", () => {
+    expect(MusicPlanSchema.parse(plan)).toEqual(plan);
+  });
+
+  it("rejects overlapping or overlong events", () => {
+    const overlapping = { ...bar, events: [{ step: 0, length: 8, pitches: [60], velocity: 1 }, { step: 4, length: 4, pitches: [62], velocity: 1 }] };
+    expect(MusicPlanSchema.safeParse({ ...plan, tracks: [{ ...plan.tracks[0], bars: [overlapping, bar] }] }).success).toBe(false);
+    const overlong = { ...bar, events: [{ step: 12, length: 8, pitches: [60], velocity: 1 }] };
+    expect(MusicPlanSchema.safeParse({ ...plan, tracks: [{ ...plan.tracks[0], bars: [overlong, bar] }] }).success).toBe(false);
+  });
+
+  it("requires tracks, timeline and sections to match the bar count", () => {
+    expect(MusicPlanSchema.safeParse({ ...plan, bars: 3 }).success).toBe(false);
+    expect(MusicPlanSchema.safeParse({ ...plan, sections: [{ kind: "drop", startBar: 0, bars: 1 }] }).success).toBe(false);
+  });
+});

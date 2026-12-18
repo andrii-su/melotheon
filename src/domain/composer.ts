@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MusicPlanSchema, type MusicPlan, type MusicTrack } from "./music-plan";
+import { MusicPlanV1Schema, type MusicPlanV1, type MusicTrack } from "./music-plan";
 
 export const genreOptions = ["ambient", "lofi", "house", "techno", "synthwave", "jazz"] as const;
 export const moodOptions = ["bright", "warm", "melancholic", "dark"] as const;
@@ -42,7 +42,7 @@ const scales: Record<Mood, number[]> = {
 };
 const activation = [0, 55, 25, 80, 10, 65, 35, 90];
 
-export function buildMusicPlan(input: ComposerSettings): MusicPlan {
+export function buildMusicPlan(input: ComposerSettings): MusicPlanV1 {
   const settings = ComposerSettingsSchema.parse(input);
   const genres = genreOptions.filter((genre) => settings.genres.includes(genre));
   const scale = scales[settings.mood];
@@ -63,7 +63,7 @@ export function buildMusicPlan(input: ComposerSettings): MusicPlan {
     notes: settings.energy >= 50 ? [36, 36, 43, 36] : [36, null, 43, null],
     gain: 0.1 * volume,
   });
-  return MusicPlanSchema.parse({
+  return MusicPlanV1Schema.parse({
     version: 1,
     title: `${moodLabels[settings.mood]} ${genres.map((genre) => genreLabels[genre]).join(" + ")}`,
     bpm: settings.bpm,

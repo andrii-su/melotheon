@@ -1,6 +1,6 @@
-import { MusicPlanSchema } from "./music-plan";
+import { MusicPlanV1Schema } from "./music-plan";
 
-export const demoPlan = MusicPlanSchema.parse({
+export const demoPlan = MusicPlanV1Schema.parse({
   version: 1,
   title: "First light",
   bpm: 100,

@@ -20,7 +20,8 @@ evolves over time (theory, styles, emotions, prompts, sections, UI).
 
 - PR 1 (#17): engine core (`src/engine/`).
 - PR 6 (#18): Hugging Face research, `docs/huggingface-models.md`.
-- PR 2: emotion model (`emotion.ts`) and styles (`styles.ts`).
+- PR 2 (#19): emotion model (`emotion.ts`) and styles (`styles.ts`).
+- PR 3: form, parts, arranger, MusicPlan v2 and Strudel v2 rendering.
 
 ## Next
 
@@ -28,4 +29,6 @@ evolves over time (theory, styles, emotions, prompts, sections, UI).
 
 ## Open questions
 
-(none yet)
+- Strudel cannot be imported in Node/vitest (`@kabelsalat/web` exposes only a
+  browser build), so mini-notation output is tested by string, and parsing is
+  checked in a real browser (Playwright) instead.

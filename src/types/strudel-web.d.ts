@@ -4,6 +4,13 @@ declare module "@strudel/web" {
   interface Pattern {
     s(instrument: string): Pattern;
     gain(value: number): Pattern;
+    velocity(value: number | string): Pattern;
+    lpf(value: number | string): Pattern;
+    attack(seconds: number): Pattern;
+    decay(seconds: number): Pattern;
+    sustain(level: number): Pattern;
+    release(seconds: number): Pattern;
+    swingBy(amount: number, slices: number): Pattern;
   }
   interface Repl {
     setCps(cps: number): unknown;

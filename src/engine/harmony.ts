@@ -7,7 +7,7 @@
  * voicings; lower tension favours tonic and subdominant motion.
  */
 import type { Rng } from "./random";
-import { mod, type Chord } from "./theory";
+import { chordQuality, mod, type Chord, type Key } from "./theory";
 
 /** How a progression ends, which shapes how it loops back to its start. */
 export type Cadence = "resolve" | "suspend" | "open";
@@ -94,4 +94,18 @@ export function generateProgression(rng: Rng, options: ProgressionOptions): Chor
     ? fitTemplate(rng.pick(templates), length)
     : applyCadence(rng, markovRoots(rng, length, options.tension), options.cadence);
   return roots.map((root) => ({ root: mod(root, 7), size: chordSize(rng, options.extensions, options.tension) }));
+}
+
+/**
+ * Replace diminished and augmented triads with the chord a third above, which
+ * shares two of their notes (vii° → ii, III+ → V). Templates written for major
+ * or minor would otherwise land on harsh triads in other modes. Seventh and
+ * ninth chords are kept: half-diminished sevenths are idiomatic.
+ */
+export function stabilizeChords(key: Key, chords: readonly Chord[]): Chord[] {
+  return chords.map((chord) => {
+    const quality = chordQuality(key, chord.root);
+    const unstable = chord.size === 3 && (quality === "diminished" || quality === "augmented");
+    return unstable ? { root: mod(chord.root + 2, 7), size: chord.size } : chord;
+  });
 }

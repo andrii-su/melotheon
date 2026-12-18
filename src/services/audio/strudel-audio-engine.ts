@@ -1,8 +1,33 @@
 import { MusicPlanSchema, type MusicPlan } from "../../domain/music-plan";
 import type { AudioEngine } from "./audio-engine";
+import { compileTracksV2 } from "./strudel-patterns";
 
-export function compileMusicPlan(input: MusicPlan) {
+/** One Strudel voice. v2-only fields are absent for v1 plans. */
+export interface CompiledTrack {
+  readonly notes: string;
+  readonly instrument: string;
+  readonly gain: number;
+  readonly velocity?: string;
+  readonly cutoff?: string;
+  readonly envelope?: { readonly attack: number; readonly decay: number; readonly sustain: number; readonly release: number };
+}
+
+/** Patterns and timing ready for a Strudel session. One cycle is one four-beat bar. */
+export interface CompiledPlan {
+  readonly cps: number;
+  /** v2 only: 0–1 swing of off-beat sixteenths. */
+  readonly swing?: number;
+  readonly tracks: readonly CompiledTrack[];
+}
+
+/**
+ * Validate a plan and compile it to Strudel pattern data.
+ *
+ * @throws {z.ZodError} When the plan is invalid.
+ */
+export function compileMusicPlan(input: MusicPlan): CompiledPlan {
   const plan = MusicPlanSchema.parse(input);
+  if (plan.version === 2) return { cps: plan.bpm / 240, swing: plan.swing, tracks: compileTracksV2(plan) };
   return {
     cps: plan.bpm / 240,
     tracks: plan.tracks.map((track) => ({
@@ -12,8 +37,6 @@ export function compileMusicPlan(input: MusicPlan) {
     })),
   };
 }
-
-export type CompiledPlan = ReturnType<typeof compileMusicPlan>;
 
 /** The browser/audio boundary, isolated so lifecycle tests need no sound device. */
 export interface StrudelSession {

@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { MusicPlanV2Schema } from "../domain/music-plan";
+import { compose, type CompositionRequest } from "./arrange";
+import { createJourney, emotionPresets } from "./emotion";
+
+const request: CompositionRequest = {
+  seed: "test",
+  bars: 48,
+  volume: 0.7,
+  styles: [{ at: 0, mix: { lofi: 1 } }, { at: 1, mix: { house: 1 } }],
+  emotion: createJourney(emotionPresets.calm, emotionPresets.energetic, "arc"),
+};
+
+const eventCount = (plan: ReturnType<typeof compose>, from: number, to: number) => plan.tracks
+  .reduce((sum, track) => sum + track.bars.slice(from, to).reduce((inner, bar) => inner + bar.events.length, 0), 0);
+
+describe("compose", () => {
+  it("produces a valid plan covering every bar", () => {
+    const plan = compose(request);
+    expect(MusicPlanV2Schema.safeParse(plan).success).toBe(true);
+    expect(plan.bars).toBe(48);
+    expect(plan.timeline).toHaveLength(48);
+    expect(plan.tracks.every((track) => track.bars.length === 48)).toBe(true);
+  });
+
+  it("is deterministic for a seed and differs between seeds", () => {
+    expect(compose(request)).toEqual(compose(request));
+    expect(compose({ ...request, seed: "other" })).not.toEqual(compose(request));
+  });
+
+  it("is denser in drops than in the intro", () => {
+    const plan = compose(request);
+    const intro = plan.sections.find((section) => section.kind === "intro")!;
+    const drop = plan.sections.find((section) => section.kind === "drop")!;
+    const perBar = (section: typeof intro) => eventCount(plan, section.startBar, section.startBar + section.bars) / section.bars;
+    expect(perBar(drop)).toBeGreaterThan(perBar(intro));
+  });
+
+  it("evolves: the melody is not one repeated bar", () => {
+    const plan = compose(request);
+    const lead = plan.tracks.find((track) => track.role === "lead")!;
+    const distinct = new Set(lead.bars.filter((bar) => bar.events.length > 0).map((bar) => JSON.stringify(bar.events)));
+    expect(distinct.size).toBeGreaterThan(4);
+  });
+
+  it("follows the style timeline", () => {
+    const plan = compose(request);
+    expect(plan.timeline[0].style).toBe("Lo-fi");
+    expect(plan.timeline[47].style).toBe("House");
+  });
+
+  it("derives tempo from style and emotion unless fixed", () => {
+    expect(compose({ ...request, styles: [{ at: 0, mix: { techno: 1 } }] }).bpm)
+      .toBeGreaterThan(compose({ ...request, styles: [{ at: 0, mix: { ambient: 1 } }] }).bpm);
+    expect(compose({ ...request, bpm: 99 }).bpm).toBe(99);
+  });
+
+  it("mutes roles with zero emphasis", () => {
+    const plan = compose({ ...request, roles: { kick: 0, snare: 0, hat: 0 } });
+    expect(plan.tracks.some((track) => ["kick", "snare", "hat"].includes(track.role))).toBe(false);
+  });
+
+  it("uses the requested tonic and volume", () => {
+    const plan = compose({ ...request, tonic: 2, volume: 0 });
+    expect(plan.key.startsWith("D ")).toBe(true);
+    expect(plan.tracks.every((track) => track.gain === 0)).toBe(true);
+  });
+
+  it("rejects invalid requests", () => {
+    expect(() => compose({ ...request, bars: 2 })).toThrow();
+    expect(() => compose({ ...request, styles: [] })).toThrow();
+  });
+
+  it("handles short single-style pieces", () => {
+    const plan = compose({ ...request, bars: 4, styles: [{ at: 0, mix: { ambient: 1 } }], emotion: [{ at: 0, emotion: emotionPresets.calm }] });
+    expect(plan.sections).toEqual([{ kind: "drop", startBar: 0, bars: 4 }]);
+    expect(plan.tracks.length).toBeGreaterThan(0);
+  });
+});

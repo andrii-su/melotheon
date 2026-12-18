@@ -1,0 +1,183 @@
+/**
+ * Per-role part generators: each turns one bar's harmonic and emotional
+ * context into note events for one instrument role.
+ */
+import type { MusicalParameters } from "./emotion";
+import type { NoteEvent } from "./events";
+import { realizeMelody } from "./melody";
+import type { Motif } from "./motif";
+import type { Rng } from "./random";
+import { generateOnsets, realizePattern, STEPS_PER_BAR } from "./rhythm";
+import type { BassStyle, BlendedStyle, ChordStyle, DrumRole } from "./styles";
+import { chordDegrees, chordToMidi, degreeToMidi, voiceLead, type Chord, type Key } from "./theory";
+
+/** A chord sounding from `step` for `length` steps within a bar. */
+export interface ChordSlot {
+  readonly chord: Chord;
+  readonly step: number;
+  readonly length: number;
+}
+
+/** Everything a part generator needs to know about one bar. */
+export interface BarContext {
+  readonly key: Key;
+  readonly slots: readonly ChordSlot[];
+  readonly params: MusicalParameters;
+  readonly style: BlendedStyle;
+  /** True for the last bar of a section, where fills happen. */
+  readonly isSectionEnd: boolean;
+  /** True when the bar's section is a build. */
+  readonly isBuild: boolean;
+}
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+
+/**
+ * Sort events, drop duplicates on one step, and trim lengths so events never
+ * overlap or cross the bar line.
+ */
+export function normalizeEvents(events: readonly NoteEvent[]): NoteEvent[] {
+  const sorted = [...events]
+    .filter((event) => event.step >= 0 && event.step < STEPS_PER_BAR)
+    .sort((a, b) => a.step - b.step)
+    .filter((event, index, list) => index === 0 || event.step !== list[index - 1].step);
+  return sorted.map((event, index) => {
+    const limit = (sorted[index + 1]?.step ?? STEPS_PER_BAR) - event.step;
+    return { ...event, length: Math.max(1, Math.min(event.length, limit)), velocity: clamp01(event.velocity) };
+  });
+}
+
+const drumPitch: Record<DrumRole, number> = { kick: 36, snare: 50, hat: 80 };
+
+/** Drum hits from the blended pattern; builds end with a snare roll. */
+export function drumPart(rng: Rng, context: BarContext, role: DrumRole): NoteEvent[] {
+  const density = clamp01(0.3 * context.style.density + 0.7 * context.params.drumIntensity);
+  const hits = realizePattern(rng, context.style.drums[role], density);
+  const events = hits.map((hit) => ({ step: hit.step, length: 1, pitches: [drumPitch[role]], velocity: hit.velocity }));
+  if (role === "snare" && context.isBuild && context.isSectionEnd) {
+    const roll = Array.from({ length: 8 }, (_, index) => ({
+      step: 8 + index, length: 1, pitches: [drumPitch.snare], velocity: 0.45 + 0.07 * index,
+    }));
+    return normalizeEvents([...events.filter((event) => event.step < 8), ...roll]);
+  }
+  return normalizeEvents(events);
+}
+
+function bassSteps(style: BassStyle, slot: ChordSlot, density: number): number[] {
+  const every = (interval: number, offset = 0) => Array.from(
+    { length: Math.ceil(slot.length / interval) }, (_, index) => slot.step + offset + index * interval,
+  ).filter((step) => step < slot.step + slot.length);
+  switch (style) {
+    case "root": return density > 0.5 && slot.length >= 8 ? every(slot.length / 2) : [slot.step];
+    case "octave": return every(4);
+    case "walking": return every(4);
+    case "pulse": return every(2);
+    case "offbeat": return every(4, 2);
+  }
+}
+
+function walkDegree(root: number, index: number): number {
+  return root + [0, 2, 4, 5][index % 4];
+}
+
+/** Bass line following each chord root in the style's bass pattern. */
+export function bassPart(context: BarContext): NoteEvent[] {
+  const { key, style, params } = context;
+  const events = context.slots.flatMap((slot) => {
+    const steps = bassSteps(style.bassStyle, slot, params.noteDensity);
+    return steps.map((step, index): NoteEvent => {
+      const degree = style.bassStyle === "walking" ? walkDegree(slot.chord.root, index) : slot.chord.root;
+      const octaveUp = style.bassStyle === "octave" && index % 2 === 1 ? 12 : 0;
+      const next = steps[index + 1] ?? slot.step + slot.length;
+      return {
+        step, length: next - step,
+        pitches: [degreeToMidi(key, degree, 2) + octaveUp],
+        velocity: index === 0 ? 0.95 : 0.8,
+      };
+    });
+  });
+  return normalizeEvents(events);
+}
+
+/** Result of a chordal part: its events and the last voicing, for voice leading. */
+export interface VoicedPart {
+  readonly events: NoteEvent[];
+  readonly voicing: readonly number[];
+}
+
+function voice(context: BarContext, slot: ChordSlot, previous: readonly number[], low: number, high: number): number[] {
+  return voiceLead(chordToMidi(context.key, slot.chord, 4), previous, low, high);
+}
+
+/** Sustained pad chords, voice-led from the previous bar. */
+export function padPart(context: BarContext, previous: readonly number[]): VoicedPart {
+  let voicing = previous;
+  const events = context.slots.map((slot): NoteEvent => {
+    voicing = voice(context, slot, voicing, 52, 76);
+    return { step: slot.step, length: slot.length, pitches: voicing, velocity: 0.7 };
+  });
+  return { events: normalizeEvents(events), voicing };
+}
+
+function chordSteps(rng: Rng, style: ChordStyle, slot: ChordSlot, params: MusicalParameters): number[] {
+  const inSlot = (step: number) => step >= slot.step && step < slot.step + slot.length;
+  switch (style) {
+    case "sustain": return [slot.step];
+    case "offbeat": return [2, 6, 10, 14].filter(inSlot);
+    case "stab":
+    case "arp": {
+      const onsets = generateOnsets(rng, { density: 0.25 + 0.35 * params.noteDensity, syncopation: params.syncopation });
+      const steps = onsets.filter(inSlot);
+      return steps.length > 0 ? steps : [slot.step];
+    }
+  }
+}
+
+/** Rhythmic chords in the style's chord pattern, voice-led. */
+export function chordsPart(rng: Rng, context: BarContext, previous: readonly number[]): VoicedPart {
+  let voicing = previous;
+  const sustained = context.style.chordStyle === "sustain";
+  const events = context.slots.flatMap((slot) => {
+    voicing = voice(context, slot, voicing, 55, 79);
+    return chordSteps(rng, context.style.chordStyle, slot, context.params).map((step): NoteEvent => ({
+      step, length: sustained ? slot.length : 2, pitches: voicing, velocity: 0.75,
+    }));
+  });
+  return { events: normalizeEvents(events), voicing };
+}
+
+/** Arpeggio direction, chosen once per piece. */
+export type ArpDirection = "up" | "down" | "upDown";
+
+function arpOrder(count: number, direction: ArpDirection): number[] {
+  const up = Array.from({ length: count }, (_, index) => index);
+  if (direction === "up") return up;
+  if (direction === "down") return [...up].reverse();
+  return [...up, ...up.slice(1, -1).reverse()];
+}
+
+/** Arpeggiated chord tones in eighths, or sixteenths when the music is dense. */
+export function arpPart(context: BarContext, direction: ArpDirection): NoteEvent[] {
+  const rate = context.params.noteDensity > 0.6 ? 1 : 2;
+  const octave = 5 + context.params.registerShift;
+  const events = context.slots.flatMap((slot) => {
+    const tones = chordDegrees({ root: slot.chord.root, size: 3 }).concat(slot.chord.root + 7);
+    const order = arpOrder(tones.length, direction);
+    return Array.from({ length: Math.floor(slot.length / rate) }, (_, index): NoteEvent => ({
+      step: slot.step + index * rate, length: rate,
+      pitches: [degreeToMidi(context.key, tones[order[index % order.length]], octave)],
+      velocity: index % 4 === 0 ? 0.8 : 0.6,
+    }));
+  });
+  return normalizeEvents(events);
+}
+
+/** Melody from the developed motif, each note fitted to the chord sounding under it. */
+export function leadPart(context: BarContext, motif: Motif, allowed: readonly number[]): NoteEvent[] {
+  const octave = 5 + Math.min(0, context.params.registerShift);
+  const events = context.slots.flatMap((slot) => realizeMelody(
+    { notes: motif.notes.filter((note) => note.step >= slot.step && note.step < slot.step + slot.length) },
+    { key: context.key, chord: slot.chord, allowed, octave, velocity: 0.8 },
+  ));
+  return normalizeEvents(events);
+}
