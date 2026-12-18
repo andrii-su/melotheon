@@ -278,7 +278,7 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
     const context: BarContext = {
       key: plan.key, slots: chordSlots(plan.progression, barInSection, state.style.harmonicRhythm, state.section),
       params: state.params, style: state.style,
-      isSectionEnd: barInSection === state.section.bars - 1, isBuild: state.section.kind === "build",
+      isSectionEnd: barInSection === state.section.bars - 1, isBuild: state.section.kind === "build", section: state.section.kind,
       isBreak: state.section.kind === "break",
     };
     const fills = context.isBreak && context.isSectionEnd && state.style.roles.snare > 0 && (request.roles?.snare ?? 1) > 0;

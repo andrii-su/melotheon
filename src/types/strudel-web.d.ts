@@ -25,6 +25,11 @@ declare module "@strudel/web" {
     decay(seconds: number): Pattern;
     sustain(level: number): Pattern;
     release(seconds: number): Pattern;
+    /** Pitch envelope depth in semitones. */
+    penv(value: number | string): Pattern;
+    pattack(seconds: number): Pattern;
+    pdecay(seconds: number): Pattern;
+    psustain(level: number): Pattern;
     swingBy(amount: number, slices: number): Pattern;
     /** Sample or soundfont variant. */
     n(index: number): Pattern;

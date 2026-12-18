@@ -10,7 +10,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 |------|--------|
 | 1. Breaks | merged (#35): 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × all styles |
 | 2. Seeking | merged (#36): ±8 bars, timeline click/keys, restart from bar N |
-| 3. Effects | #37 (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
+| 3. Effects | merged (#37) (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
 | 4. Genres | #38 |
 
 Open questions (recommendation first; work continues meanwhile):
@@ -82,6 +82,33 @@ PR to `main` (deleting the merged base branch does this) before merging it.
   loader's `eval`, so it falls back to synth until the CSP is widened.
 - Browsers other than headless Chromium; mobile layout beyond CSS breakpoints.
 - Hugging Face browser speeds (estimates in the doc); no model was downloaded.
+
+## Next level: Part 4, genres (branch `feat/genres`)
+
+Design: `docs/superpowers/specs/2026-12-18-next-level-design.md` (on the
+Part 1–3 branches); plan: `docs/superpowers/plans/2026-12-18-genres.md`.
+Parts 1–3 are #35 (breaks), #36 (seeking) and #37 (effects); this PR is
+independent of them, so `docs/progress.md` and `docs/ROADMAP.md` need a small
+merge resolution.
+
+- Done: hip hop (boom bap), trap, drill, pop, deathcore, phonk, funk,
+  reggaeton; rolls, glides, section drums, tuning; prompt words (EN/UK);
+  flow neighbours. The older 11 styles compose byte-identical plans.
+- Follow-up after #37 merges: default effects per genre (needs
+  `StyleProfile.effects` from #37). Intended: deathcore chords and lead
+  overdrive .8, pad atmosphere .5; phonk arp tape .4, lead overdrive .3; trap
+  and drill pad and lead atmosphere .4; hip hop chords tape .4; pop lead wide
+  .5, pad atmosphere .3; funk chords wide .3; reggaeton lead wide .4.
+- Checked: the breaks property test from #35 passes for all 19 styles
+  (about 12 s).
+- Owner (2026-12-18): the style sliders should become a more convenient
+  interface. With 19 genres the list is long, especially on a phone
+  (`docs/screenshots/genres-mobile.png`). Owner decision: a genre map
+  replaces the sliders (not chips): #40. When both are merged, give these
+  genres a family in `styleFamilies` (hip hop, trap, drill, phonk → hiphop;
+  deathcore → heavy; pop, funk, reggaeton → groove).
+- Open: genre character is tuned by measurement and theory, not by ear.
+  Recommended: a listening pass on trap, drill and phonk 808 levels.
 
 ## Open questions (my recommendation first)
 

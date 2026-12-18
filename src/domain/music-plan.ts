@@ -34,6 +34,10 @@ export const NoteEventSchema = z.strictObject({
   length: z.number().int().min(1).max(16),
   pitches: z.array(midi).min(1).max(6),
   velocity: unit,
+  /** Equal hits within the event's span (hi-hat rolls). */
+  roll: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  /** Semitones away from its pitch the note starts, sliding to it. */
+  glide: z.number().int().min(-12).max(12).optional(),
 }).refine((event) => event.step + event.length <= 16, { message: "Events must end within their bar" });
 
 /** One bar of one track: events (sorted, non-overlapping), level and filter cutoff. */
