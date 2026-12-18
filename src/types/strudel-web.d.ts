@@ -51,7 +51,6 @@ declare module "@strudel/web" {
   }
   export function initStrudel(options?: { audioContext?: AudioContext }): Promise<Repl>;
   export function initAudio(): Promise<void>;
-  export function setAudioContext(context: AudioContext): void;
   export function note(notes: string): Pattern;
   export function stack(...patterns: Pattern[]): Pattern;
   /** Play patterns one per cycle (slowcat). */
