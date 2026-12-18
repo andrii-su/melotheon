@@ -4,12 +4,12 @@ Throwaway prototype, not product code. Question: can melotheon's instant
 Strudel draft be re-rendered into realistic audio by a model, per segment,
 with a style prompt built from the genre mix and mood, in 10–60 s?
 
-**Short answer:** yes, on CPU, but slower than hoped (2.5–5 min per 30 s
+**Short answer:** yes, on CPU, but slower than hoped (2.5–5.6 min per 30 s
 clip on 4 threads, where 10–60 s was hoped). The two models do different jobs:
 
 - **Magenta RealTime 3, accompaniment** keeps our melody and harmony exactly,
   because we keep our own melodic parts. It adds real-sounding drums and bass
-  that lock to our tempo. It needs 3.4 GB of RAM and a 3.4 GB download, and
+  that lock to our tempo. It needs 3.4 GB of RAM and a 3.6 GB download, and
   takes about 2.5 min per 30 s clip on 4 CPU threads.
   **Recommended first model renderer.**
 - **ACE-Step 1.5, `cover-nofsq`** re-renders the whole mix, and its strength
@@ -21,7 +21,7 @@ clip on 4 threads, where 10–60 s was hoped). The two models do different jobs:
 
   The default `cover` (FSQ) route instead writes a new piece in the prompt's
   style and loses our parts, whatever the strength. ACE needs 11–14 GB of RAM
-  and a 5.9 GB download, and takes 4.5–5.5 min per clip on CPU. **Optional
+  and a 6.2 GB download, and takes 4.2–5.6 min per clip on CPU. **Optional
   "restyle" renderer** for machines with a GPU or 16 GB+ of RAM.
 
 Nothing was listened to by the author of this report (no audio output in the
@@ -58,7 +58,7 @@ yours:** the files are in `audio/`.
      back with the melody.
    - Stable Audio 3: skipped, as briefed (gated, community licence).
 
-3. **Where:** not in the agent pod. The weights (3.4 and 5.9 GB) do not fit
+3. **Where:** not in the agent pod. The weights (3.6 and 6.2 GB) do not fit
    its free disk (1.8 GB), and ACE does not fit its 10 GiB memory limit.
    Per the repo's rule for heavy work, a GitHub Actions job ran it instead
    (`.github/workflows/a2a-spike.yml`, `run-models.sh`; 4 threads, 15 GiB).
@@ -128,7 +128,7 @@ full draft.
 | ambient | cover-nofsq | 264 s | 12.5 GB | 0.86 | 0.99 | 0.64 | 2.6 dB |
 | lofi-house | repaint whole clip, 0.5 / 0.8 | 320 / 271 s | 11–14 GB | 0.16 | 0.56 | 0.94 | |
 | metal | repaint whole clip, 0.5 / 0.8 | 301 / 292 s | 10.8 GB | 0.09 | 0.69 | 1.00 | |
-| ambient | repaint whole clip, 0.5 / 0.8 | 270 / 264 s | 11.0 GB | 0.01 | 0.52 | 0.71 | |
+| ambient | repaint whole clip, 0.5 / 0.8 | 270 / 264 s | 10.9–11.0 GB | 0.01 | 0.52 | 0.71 | |
 | metal | cover 1.0 with `mem_saver` | 276 s | 12.0 GB | 0.13 | 0.75 | 1.00 | |
 
 - `cover-nofsq` keeps the draft almost exactly, but changes its sound by only
@@ -188,12 +188,12 @@ listen.
 
 | | MRT3 q8_0 | ACE-Step turbo q8_0 |
 |---|---|---|
-| Download | 3.43 GB | 5.90 GB (6.19 GB decimal) |
+| Download | 3.59 GB | 6.19 GB |
 | Disk needed (weights + 175 MB runtime + scratch) | about 4 GB | about 7 GB |
 | Free at the start of the spike | `/workspace` 1.8 GB: **no** | **no** |
 | Free now (volume grown to 20 GB) | 7.8 GB: yes | yes, but RAM rules it out |
-| Peak RAM vs the pod's 10 GiB (shared) | 3.4 GB: yes | 10.9–14.3 GB: **no**, even with `mem_saver` |
-| CPU time per 30 s clip | about 2.5 min on 4 Zen 5 threads | 2.5–5 min |
+| Peak RAM vs the pod's 10 GiB (shared) | 3.4 GB: yes | 10.7–14.3 GB: **no**, even with `mem_saver` |
+| CPU time per 30 s clip | about 2.5 min on 4 Zen 5 threads | 2.5–5.6 min |
 
 - The pod's i5-8500T (6 cores, AVX2, 2018) will be slower than the runners.
   A guess, not measured: 1.5–3×.
@@ -294,7 +294,8 @@ interface ModelRenderer extends Renderer {
 - Models: pushing a change to `run-models.sh`, `clips.json`,
   `audio_tools.py` or a draft on `spike/a2a` runs the workflow for the
   matrix entries (`ace`, `ace2`, `ace3`, `mrt3`) and uploads the outputs as
-  artifacts. The raw tables are in `results/`.
+  artifacts. The raw tables are in `results/` (download sizes there are MiB,
+  from `du -m`; the README converts them to GB).
 - Helpers: `audio_tools.py` (`wav`, `mp3`, `mix`, `compare`).
 
 The branch also carries #39's one-line audio fix, without which Strudel
