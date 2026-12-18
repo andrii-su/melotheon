@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displace, fragment, generateMotif, invert, mutateMotif, ornament, retrograde, simplify, transpose, type Motif } from "./motif";
+import { displace, fragment, generateMotif, invert, mutateMotif, ornament, recenter, retrograde, simplify, transpose, type Motif } from "./motif";
 import { createRng } from "./random";
 import { STEPS_PER_BAR } from "./rhythm";
 
@@ -71,5 +71,17 @@ describe("motifs", () => {
     expect(result.applied.length).toBeGreaterThanOrEqual(1);
     expect(result.motif.notes.every((note) => pentatonic.includes(((note.degree % 7) + 7) % 7))).toBe(true);
     expectWellFormed(result.motif);
+  });
+
+  it("recentres drifting motifs by whole octaves", () => {
+    expect(recenter(transpose(motif, 21)).notes.map((note) => note.degree)).toEqual(motif.notes.map((note) => note.degree));
+    expect(recenter(transpose(motif, -14))).toEqual(motif);
+  });
+
+  it("keeps repeated mutations in range", () => {
+    let current = motif;
+    const rng = createRng(4);
+    for (let index = 0; index < 200; index++) current = mutateMotif(rng, current, 1, allowed).motif;
+    expect(current.notes.every((note) => note.degree > -10 && note.degree < 17)).toBe(true);
   });
 });
