@@ -211,9 +211,23 @@ export function pathKeyframes(points: readonly MapPoint[]): MapKeyframe[] {
   });
 }
 
-/** The style timeline a keyframed path describes. */
+/**
+ * The style timeline a keyframed path describes. Between two keyframes the
+ * timeline only crossfades their mixes, so the stars a segment passes would go
+ * unheard; the path is therefore sampled at extra points (splitting the longest
+ * gap each time, up to 16 in all), keeping every keyframe, so what plays
+ * follows the dot.
+ */
 export function pathTimeline(keyframes: readonly MapKeyframe[], layout?: Readonly<Record<StyleId, MapPoint>>): StyleTimeline {
-  return keyframes.map((keyframe) => ({ at: keyframe.at, mix: mixAtPoint(keyframe, layout) }));
+  const positions = keyframes.map((keyframe) => keyframe.at);
+  while (positions.length > 1 && positions.length < MAX_KEYFRAMES) {
+    let widest = 1;
+    for (let index = 2; index < positions.length; index++) {
+      if (positions[index] - positions[index - 1] > positions[widest] - positions[widest - 1]) widest = index;
+    }
+    positions.splice(widest, 0, Math.round(((positions[widest - 1] + positions[widest]) / 2) * 1e6) / 1e6);
+  }
+  return positions.map((at) => ({ at, mix: mixAtPoint(pointAt(keyframes, at), layout) }));
 }
 
 /** The point on a keyframed path at a position (0–1) in the piece, interpolated linearly. */

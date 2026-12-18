@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  genreLayout, mixAtPoint, mixLabel, pathKeyframes, pathTimeline, pointAt, pointOfMix, simplifyPath, styleEnergy,
+  genreLayout, MAX_KEYFRAMES, mixAtPoint, mixLabel, pathKeyframes, pathTimeline, pointAt, pointOfMix, simplifyPath, styleEnergy,
   type MapPoint,
 } from "./genre-map";
 import { mixAt, styleIds, styleProfiles, StyleTimelineSchema, type StyleMix } from "./styles";
@@ -104,6 +104,21 @@ describe("paths", () => {
       const actual = mixAt(timeline, keyframe.at);
       for (const [id, weight] of Object.entries(expected)) expect(actual[id as keyof StyleMix], `keyframe ${index} ${id}`).toBeCloseTo(weight ?? 0, 5);
     });
+  });
+
+  it("plays the mix under the dot between keyframes, not just at them", () => {
+    const layout = genreLayout();
+    const keyframes = pathKeyframes([layout.ambient, layout.metal]);
+    const timeline = pathTimeline(keyframes);
+    expect(timeline.length).toBeLessThanOrEqual(MAX_KEYFRAMES);
+    for (let step = 0; step <= 20; step++) {
+      const position = step / 20;
+      const heard = mixAt(timeline, position);
+      const under = mixAtPoint(pointAt(keyframes, position));
+      const ids = new Set([...Object.keys(heard), ...Object.keys(under)]) as Set<keyof StyleMix>;
+      const gap = [...ids].reduce((sum, id) => sum + Math.abs((heard[id] ?? 0) - (under[id] ?? 0)), 0);
+      expect(gap, `position ${position}`).toBeLessThan(0.5);
+    }
   });
 
   it("moves a playhead along the path by position", () => {

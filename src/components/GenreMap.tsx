@@ -1,28 +1,25 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { styleTimeline, withStylePath, type StudioSettings } from "../domain/studio";
 import {
-  familyIds, familyLabels, genreLayout, mixAtPoint, mixLabel, pathKeyframes, pointAt, pointOfMix, simplifyPath, styleFamilies,
+  familyIds, familyLabels, genreLayout, mixAtPoint, mixLabel, pathKeyframes, pointAt, pointOfMix, styleFamilies,
   MAX_KEYFRAMES, type FamilyId, type MapKeyframe, type MapPoint,
 } from "../engine/genre-map";
 import { mixAt, styleIds, styleProfiles } from "../engine/styles";
 import { useStudioStore } from "../state/studio-store";
+import { appendKeyframe, finishGesture, type Gesture } from "./map-gestures";
 import { placeLabels } from "./map-labels";
 
 const familyColours: Record<FamilyId, string> = {
   chill: "#7dd3fc", electronic: "#b1a0ff", hiphop: "#fbbf24", heavy: "#f87171", groove: "#34d399",
 };
 
-/** A tap moves less than this many pixels; anything longer is a drawn path. */
-const TAP_PIXELS = 8;
 const STEP = 0.02;
 const BIG_STEP = 0.08;
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
-/** A pointer gesture in progress: drawing a stroke, or dragging one keyframe. */
-type Gesture =
-  | { readonly kind: "draw"; readonly points: readonly MapPoint[]; readonly downX: number; readonly downY: number }
-  | { readonly kind: "drag"; readonly index: number; readonly points: readonly MapPoint[] };
+/** A gesture in progress, with the pointer that owns it and where it went down. */
+type ActiveGesture = { readonly gesture: Gesture; readonly pointerId: number; readonly downX: number; readonly downY: number };
 
 /** The settings fields one map edit changes, kept for undo. */
 type PathState = Pick<StudioSettings, "stylePath" | "startMix" | "endMix">;
@@ -58,7 +55,7 @@ export function GenreMap({ position }: GenreMapProps) {
   const layout = genreLayout();
   const [history, setHistory] = useState<PathState[]>([]);
   // The gesture lives in a ref: pointer moves can arrive faster than React re-renders.
-  const gesture = useRef<Gesture | null>(null);
+  const gesture = useRef<ActiveGesture | null>(null);
   const [preview, setPreview] = useState<Gesture | null>(null);
   const [cursor, setCursor] = useState<MapPoint>({ x: 0.5, y: 0.5 });
   const [focused, setFocused] = useState(false);
@@ -86,7 +83,6 @@ export function GenreMap({ position }: GenreMapProps) {
     setHistory((past) => [...past.slice(-31), { stylePath: latest.stylePath, startMix: latest.startMix, endMix: latest.endMix }]);
     update(withStylePath(latest, path));
   };
-  const commitPoints = (points: readonly MapPoint[]) => commit(pathKeyframes(simplifyPath(points)));
   const undo = () => {
     const previous = history[history.length - 1];
     if (!previous) return;
@@ -94,37 +90,46 @@ export function GenreMap({ position }: GenreMapProps) {
     update(previous);
   };
 
+  // One pointer at a time, primary button only: a second finger must not
+  // hijack the stroke, and a right-click must not drop a point.
   const begin = (event: PointerEvent<SVGElement>, next: Gesture) => {
+    if (gesture.current || event.button !== 0) return;
     svg.current!.setPointerCapture(event.pointerId);
-    gesture.current = next;
+    gesture.current = { gesture: next, pointerId: event.pointerId, downX: event.clientX, downY: event.clientY };
     setPreview(next);
   };
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) =>
-    begin(event, { kind: "draw", points: [fromEvent(event)], downX: event.clientX, downY: event.clientY });
+    begin(event, { kind: "draw", points: [fromEvent(event)], travel: 0 });
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    const current = gesture.current;
-    if (!current) return;
+    const active = gesture.current;
+    if (!active || event.pointerId !== active.pointerId) return;
+    const current = active.gesture;
     const point = fromEvent(event);
     const points = current.kind === "draw"
       ? [...current.points, point]
       : current.points.map((existing, index) => index === current.index ? point : existing);
-    gesture.current = { ...current, points };
-    setPreview(gesture.current);
+    const travel = Math.max(current.travel, Math.hypot(event.clientX - active.downX, event.clientY - active.downY));
+    const next: Gesture = { ...current, points, travel };
+    gesture.current = { ...active, gesture: next };
+    setPreview(next);
   };
   const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
-    const current = gesture.current;
+    const active = gesture.current;
+    if (!active || event.pointerId !== active.pointerId) return;
     gesture.current = null;
     setPreview(null);
-    if (!current) return;
-    if (current.kind === "drag") return commitPoints(current.points);
-    const moved = Math.hypot(event.clientX - current.downX, event.clientY - current.downY);
-    commitPoints(moved < TAP_PIXELS ? [current.points[0]] : current.points);
+    const path = finishGesture(active.gesture);
+    if (path) commit(path);
   };
-  const cancel = () => { gesture.current = null; setPreview(null); };
+  const cancel = (event: PointerEvent<SVGSVGElement>) => {
+    if (gesture.current?.pointerId !== event.pointerId) return;
+    gesture.current = null;
+    setPreview(null);
+  };
   const startDrag = (event: PointerEvent<SVGElement>, index: number) => {
     if (!drawn) return;
     event.stopPropagation();
-    begin(event, { kind: "drag", index, points: drawn.map(({ x, y }) => ({ x, y })) });
+    begin(event, { kind: "drag", index, points: drawn.map(({ x, y }) => ({ x, y })), travel: 0 });
   };
 
   const arrowDelta = (event: KeyboardEvent): MapPoint | null => {
@@ -145,8 +150,8 @@ export function GenreMap({ position }: GenreMapProps) {
       setCursor({ x: clamp01(cursor.x + delta.x), y: clamp01(cursor.y + delta.y) });
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      const points = drawn && drawn.length < MAX_KEYFRAMES ? [...drawn, cursor] : [cursor];
-      commit(pathKeyframes(points));
+      const path = appendKeyframe(drawn, cursor);
+      if (path) commit(path);
     }
   };
   const onKeyframeKey = (event: KeyboardEvent<SVGGElement>, index: number) => {
@@ -192,7 +197,7 @@ export function GenreMap({ position }: GenreMapProps) {
       <div className="genre-map-box" ref={box}>
         <svg ref={svg} className={`genre-map${focused ? " focused" : ""}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`}
           role="application" tabIndex={0}
-          aria-label="Genre map. Arrow keys move the cursor, Enter adds a point to the path. Tab to a point to move it with the arrows or remove it with Delete."
+          aria-label={`Genre map. Arrow keys move the cursor, Enter adds a point to the path, up to ${MAX_KEYFRAMES}. Tab to a point to move it with the arrows or remove it with Delete.`}
           aria-describedby="genre-map-now"
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
           onPointerCancel={cancel}
@@ -248,8 +253,8 @@ export function GenreMap({ position }: GenreMapProps) {
       <details className="exact-mix">
         <summary>Exact mix</summary>
         <ol>
-          {timeline.map((keyframe, index) => (
-            <li key={index}><span>{Math.round(keyframe.at * 100)}%</span> {mixLabel(keyframe.mix)}</li>
+          {keyframes.map((keyframe, index) => (
+            <li key={index}><span>{Math.round(keyframe.at * 100)}%</span> {mixLabel(mixAtPoint(keyframe))}</li>
           ))}
         </ol>
       </details>

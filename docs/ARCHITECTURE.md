@@ -74,7 +74,9 @@ and per-decision forks, so equal requests give equal plans.
   a star is 100% that star); `simplifyPath` reduces a drawn stroke to at most
   16 keyframes (Ramer–Douglas–Peucker, endpoints kept) and `pathTimeline`
   turns them into a style timeline, each segment's share of the piece equal
-  to its share of the path's length. `StudioSettings.stylePath` holds the
+  to its share of the path's length; it adds samples between keyframes (up
+  to 16) so the music passes through the stars the path crosses, matching
+  the playback dot. `StudioSettings.stylePath` holds the
   drawn path; prompts and endless evolution clear it. The mood's tempo is
   clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`).
 - `form`: sections and their energy/tension arc. Breaks last two or four
