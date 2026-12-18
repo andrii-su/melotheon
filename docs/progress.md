@@ -9,7 +9,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Part | Status |
 |------|--------|
 | 1. Breaks | merged (#35): 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × all styles |
-| 2. Seeking | #36 |
+| 2. Seeking | merged (#36): ±8 bars, timeline click/keys, restart from bar N |
 | 3. Effects | #37 (plan `docs/superpowers/plans/2026-12-18-effects.md`) |
 | 4. Genres | #38 |
 

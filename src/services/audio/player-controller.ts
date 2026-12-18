@@ -11,14 +11,20 @@ export class PlayerController {
     return this.current;
   }
 
-  async play(plan: MusicPlan): Promise<void> {
+  /**
+   * Play `plan` from bar `fromBar`. The recorded start time is shifted back by
+   * the skipped bars, so the playhead and the endless hand-over timer read the
+   * seeked position without knowing about seeks.
+   */
+  async play(plan: MusicPlan, fromBar = 0): Promise<void> {
     const revision = ++this.current;
     const store = usePlayerStore.getState();
     store.setPlan(plan);
     store.setStatus("loading");
     try {
-      await this.engine.play(plan);
-      if (revision === this.current) store.setStatus("playing");
+      await this.engine.play(plan, fromBar);
+      const skippedMs = plan.version === 2 ? fromBar * 240_000 / plan.bpm : 0;
+      if (revision === this.current) store.setStatus("playing", performance.now() - skippedMs);
     } catch (error) {
       if (revision === this.current) {
         store.setError(error instanceof Error ? error.message : "Unable to start audio");
@@ -45,6 +51,13 @@ export class PlayerController {
       if (revision !== this.current || (error instanceof DOMException && error.name === "AbortError")) return;
       store.setError(error instanceof Error ? error.message : "Unable to continue playback");
     }
+  }
+
+  /** Restart the plan in the player from bar `bar`; does nothing when nothing is playing. */
+  async seek(bar: number): Promise<void> {
+    const { plan, status } = usePlayerStore.getState();
+    if (!plan || status !== "playing") return;
+    await this.play(plan, bar);
   }
 
   async stop(): Promise<void> {

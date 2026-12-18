@@ -133,15 +133,16 @@ export function createStrudelSession(): Promise<StrudelSession> {
         await context.resume();
         if (context.state !== "running") throw new Error("Audio is blocked. Press Play to try again.");
       },
-      async start(plan) {
+      async start(plan, fromBar) {
         clearTimers();
         supersede();
         const ready = await unlessSuperseded(loadSounds(plan));
         const pattern = buildPattern(plan, ready);
         repl.setCps(plan.cps);
         await repl.setPattern(pattern, true);
-        // cat() indexes bars by absolute cycle, so the plan loops at multiples of `bars` from cycle 0.
-        latest = { plan: pattern, startCycle: 0, bars: plan.bars, cps: plan.cps, scheduled: pattern };
+        // cat() indexes bars by absolute cycle: the rotated pattern plays original bar c + fromBar at
+        // cycle c, so the original plan began at cycle -fromBar and its loop ends follow from there.
+        latest = { plan: pattern, startCycle: -fromBar, bars: plan.bars, cps: plan.cps, scheduled: pattern };
       },
       async continueWith(plan) {
         if (!latest) throw new Error("Nothing is playing");

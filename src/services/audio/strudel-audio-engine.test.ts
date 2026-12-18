@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { compileMusicPlan, StrudelAudioEngine, type CompiledPlan, type StrudelSession } from "./strudel-audio-engine";
+import { compileMusicPlan, startingAt, StrudelAudioEngine, type CompiledPlan, type StrudelSession } from "./strudel-audio-engine";
 import type { MusicPlan } from "../../domain/music-plan";
+import { compose } from "../../engine/arrange";
+import { emotionPresets } from "../../engine/emotion";
 
 const plan: MusicPlan = {
   version: 1, title: "Test", bpm: 120,
@@ -76,6 +78,37 @@ describe("MusicPlan v2 compilation", () => {
   });
 });
 
+const sixteenBars = compose({
+  seed: "seek", bars: 16, volume: 0.7, styles: [{ at: 0, mix: { house: 1 } }], emotion: [{ at: 0, emotion: emotionPresets.energetic }],
+});
+
+describe("startingAt", () => {
+  const compiled = compileMusicPlan(sixteenBars);
+
+  it("starts the compiled plan at the requested bar", () => {
+    const rotated = startingAt(compiled, 5);
+    expect(rotated.bars).toBe(16);
+    expect(rotated.cps).toBe(compiled.cps);
+    compiled.tracks.forEach((track, index) => {
+      if (!("bars" in track)) throw new Error("expected v2 tracks");
+      const moved = rotated.tracks[index];
+      if (!("bars" in moved)) throw new Error("expected v2 tracks");
+      for (let bar = 0; bar < 16; bar++) expect(moved.bars[bar]).toEqual(track.bars[(bar + 5) % 16]);
+    });
+  });
+
+  it("wraps bars outside the plan", () => {
+    expect(startingAt(compiled, -1)).toEqual(startingAt(compiled, 15));
+    expect(startingAt(compiled, 21)).toEqual(startingAt(compiled, 5));
+    expect(startingAt(compiled, 0)).toEqual(compiled);
+  });
+
+  it("leaves one-bar v1 plans unchanged", () => {
+    const v1 = compileMusicPlan(plan);
+    expect(startingAt(v1, 3)).toEqual(v1);
+  });
+});
+
 describe("StrudelAudioEngine lifecycle", () => {
   it("initializes once, starts, stops, and replays", async () => {
     const audio = session();
@@ -88,6 +121,24 @@ describe("StrudelAudioEngine lifecycle", () => {
     await engine.play(plan);
     expect(audio.playing()).toBe(true);
     expect(loads).toBe(1);
+  });
+
+  it("plays from the requested bar", async () => {
+    const audio = session();
+    const calls: [CompiledPlan, number][] = [];
+    audio.runtime.start = async (compiled, fromBar) => { calls.push([compiled, fromBar]); };
+    const engine = new StrudelAudioEngine(async () => audio.runtime);
+    await engine.play(sixteenBars, 21);
+    expect(calls).toEqual([[startingAt(compileMusicPlan(sixteenBars), 5), 5]]);
+  });
+
+  it("plays a v1 plan from its only bar", async () => {
+    const audio = session();
+    const calls: number[] = [];
+    audio.runtime.start = async (_compiled, fromBar) => { calls.push(fromBar); };
+    const engine = new StrudelAudioEngine(async () => audio.runtime);
+    await engine.play(plan, 3);
+    expect(calls).toEqual([0]);
   });
 
   it("rejects invalid input before loading audio", async () => {
@@ -113,7 +164,7 @@ describe("StrudelAudioEngine lifecycle", () => {
     const started = deferred<void>();
     const release = deferred<void>();
     const start = audio.runtime.start;
-    audio.runtime.start = async (compiled) => { started.resolve(); await release.promise; await start(compiled); };
+    audio.runtime.start = async (compiled, fromBar) => { started.resolve(); await release.promise; await start(compiled, fromBar); };
     const engine = new StrudelAudioEngine(async () => audio.runtime);
     const pending = engine.play(plan);
     await started.promise;
@@ -131,7 +182,7 @@ describe("StrudelAudioEngine lifecycle", () => {
     let stops = 0;
     const stop = audio.runtime.stop;
     audio.runtime.stop = () => { stops++; stop(); };
-    audio.runtime.start = async (compiled) => { started.resolve(); await release.promise; await start(compiled); };
+    audio.runtime.start = async (compiled, fromBar) => { started.resolve(); await release.promise; await start(compiled, fromBar); };
     const engine = new StrudelAudioEngine(async () => audio.runtime);
     const first = engine.play(plan).catch((error: unknown) => error);
     await started.promise;
@@ -162,8 +213,8 @@ describe("StrudelAudioEngine lifecycle", () => {
     const audio = session();
     const start = audio.runtime.start;
     let attempt = 0;
-    audio.runtime.start = async (compiled) => {
-      await start(compiled);
+    audio.runtime.start = async (compiled, fromBar) => {
+      await start(compiled, fromBar);
       if (++attempt === 1) throw new Error("Scheduler failed");
     };
     const engine = new StrudelAudioEngine(async () => audio.runtime);
@@ -220,7 +271,7 @@ describe("StrudelAudioEngine lifecycle", () => {
     const started = deferred<void>();
     const release = deferred<void>();
     const start = audio.runtime.start;
-    audio.runtime.start = async (compiled) => { started.resolve(); await release.promise; await start(compiled); };
+    audio.runtime.start = async (compiled, fromBar) => { started.resolve(); await release.promise; await start(compiled, fromBar); };
     const engine = new StrudelAudioEngine(async () => audio.runtime);
     const playing = engine.play(plan).catch(() => {});
     await started.promise;
