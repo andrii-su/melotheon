@@ -8,8 +8,9 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 
 | Part | Status |
 |------|--------|
-| 1. Breaks | PR `feat/fuller-breaks`: 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × 11 styles |
-| 2. Seeking | next |
+| 1. Breaks | merged (#35): 2–4 bar breaks, groove and ≥2 instruments in every phrase, fill + riser; property test 100 seeds × all styles |
+| 2. Seeking | #36: ±8 bars, timeline click/keys, restart from bar N |
+| 3. Effects | next: prototype live control first |
 
 Open questions (recommendation first; work continues meanwhile):
 - **AI model on phones and size.** skytnt/midi-model ONNX is fp32 (~936 MB).
