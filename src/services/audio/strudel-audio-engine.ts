@@ -61,7 +61,11 @@ export function startingAt(plan: CompiledPlan, fromBar: number): CompiledPlan {
 /** The browser/audio boundary, isolated so lifecycle tests need no sound device. */
 export interface StrudelSession {
   resume(): Promise<void>;
-  start(plan: CompiledPlan): Promise<void>;
+  /**
+   * Start `plan`, already rotated by {@link startingAt}, so that bar `fromBar`
+   * of the original plan sounds first; loop ends follow the original plan.
+   */
+  start(plan: CompiledPlan, fromBar: number): Promise<void>;
   /**
    * Queue `plan` to start when the playing plan next reaches its end, without
    * stopping the scheduler.
@@ -108,9 +112,11 @@ export class StrudelAudioEngine implements AudioEngine {
     await this.loading;
   }
 
-  async play(plan: MusicPlan): Promise<void> {
+  async play(plan: MusicPlan, fromBar = 0): Promise<void> {
     if (this.disposed) throw new Error("Audio engine has been disposed");
-    const compiled = compileMusicPlan(plan);
+    const full = compileMusicPlan(plan);
+    const start = ((Math.trunc(fromBar) % full.bars) + full.bars) % full.bars;
+    const compiled = startingAt(full, start);
     const revision = ++this.revision;
     // Cancel a start still loading its sounds now, so this play does not wait for its downloads.
     this.session?.stop();
@@ -131,7 +137,7 @@ export class StrudelAudioEngine implements AudioEngine {
         session.stop();
         await session.resume();
         assertCurrent();
-        await session.start(compiled);
+        await session.start(compiled, start);
         assertCurrent();
       } catch (error) {
         session.stop();
