@@ -95,6 +95,8 @@ export class StrudelAudioEngine implements AudioEngine {
     if (this.disposed) throw new Error("Audio engine has been disposed");
     const compiled = compileMusicPlan(plan);
     const revision = ++this.revision;
+    // Cancel a start still loading its sounds now, so this play does not wait for its downloads.
+    this.session?.stop();
     // Start initialization in the click handler; serialize scheduler mutations.
     const ready = this.initialize();
     // Attach a handler immediately while an earlier start may still be pending.

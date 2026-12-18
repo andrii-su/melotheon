@@ -74,8 +74,19 @@ export function createStrudelSession(): Promise<StrudelSession> {
     const [repl] = await Promise.all([initStrudel({ audioContext: context }), resumed]);
     await initAudio();
     let latest: Segment | undefined;
-    /** Increases on start, continueWith and stop, so a slow sound load can tell it was superseded. */
-    let generation = 0;
+    /** Rejects the sound loads still awaited by superseded starts and continuations. */
+    const cancels = new Set<() => void>();
+    /** Cancel every pending start or continuation: a newer request or Stop wins. */
+    const supersede = () => {
+      cancels.forEach((cancel) => cancel());
+      cancels.clear();
+    };
+    /** Wait for `promise`, or reject with AbortError as soon as a newer request supersedes this one. */
+    const unlessSuperseded = <T>(promise: Promise<T>): Promise<T> => new Promise<T>((resolve, reject) => {
+      const cancel = () => reject(new DOMException("Playback cancelled", "AbortError"));
+      cancels.add(cancel);
+      promise.then(resolve, reject).finally(() => cancels.delete(cancel));
+    });
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const later = (ms: number, action: () => void) => {
       const timer = setTimeout(() => { timers.delete(timer); action(); }, ms);
@@ -105,9 +116,8 @@ export function createStrudelSession(): Promise<StrudelSession> {
       },
       async start(plan) {
         clearTimers();
-        const current = ++generation;
-        const ready = await loadSounds(plan);
-        if (current !== generation) throw new DOMException("Playback cancelled", "AbortError");
+        supersede();
+        const ready = await unlessSuperseded(loadSounds(plan));
         const pattern = buildPattern(plan, ready);
         repl.setCps(plan.cps);
         await repl.setPattern(pattern, true);
@@ -116,10 +126,9 @@ export function createStrudelSession(): Promise<StrudelSession> {
       },
       async continueWith(plan) {
         if (!latest) throw new Error("Nothing is playing");
-        const current = ++generation;
+        supersede();
         // Load before choosing the boundary: a slow download moves the hand-over to a later loop end.
-        const ready = await loadSounds(plan);
-        if (current !== generation) throw new DOMException("Playback cancelled", "AbortError");
+        const ready = await unlessSuperseded(loadSounds(plan));
         if (!latest) throw new Error("Nothing is playing");
         clearTimers();
         const now = repl.scheduler.now();
@@ -163,7 +172,7 @@ export function createStrudelSession(): Promise<StrudelSession> {
         return seconds;
       },
       stop() {
-        generation++;
+        supersede();
         clearTimers();
         latest = undefined;
         hush();
