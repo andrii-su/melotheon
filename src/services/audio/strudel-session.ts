@@ -1,4 +1,4 @@
-import { initStrudel, initAudio, setAudioContext, note, stack, hush } from "@strudel/web";
+import { initStrudel, initAudio, setAudioContext, note, stack, cat, hush } from "@strudel/web";
 import type { StrudelSession } from "./strudel-audio-engine";
 
 let sharedSession: Promise<StrudelSession> | undefined;
@@ -19,13 +19,11 @@ export function createStrudelSession(): Promise<StrudelSession> {
       },
       async start(plan) {
         const patterns = plan.tracks.map((track) => {
-          let pattern = note(track.notes).s(track.instrument).gain(track.gain);
-          if (track.velocity !== undefined) pattern = pattern.velocity(track.velocity);
-          if (track.cutoff !== undefined) pattern = pattern.lpf(track.cutoff);
-          if (track.envelope !== undefined) {
-            const { attack, decay, sustain, release } = track.envelope;
-            pattern = pattern.attack(attack).decay(decay).sustain(sustain).release(release);
-          }
+          if (!("bars" in track)) return note(track.notes).s(track.instrument).gain(track.gain);
+          const bars = track.bars.map((bar) => note(bar.notes).velocity(bar.velocity).lpf(bar.cutoff));
+          const { attack, decay, sustain, release } = track.envelope;
+          const pattern = cat(...bars).s(track.instrument).gain(track.gain)
+            .attack(attack).decay(decay).sustain(sustain).release(release);
           // Swing delays the second sixteenth of each eighth-note slice.
           return plan.swing ? pattern.swingBy(plan.swing / 3, 8) : pattern;
         });

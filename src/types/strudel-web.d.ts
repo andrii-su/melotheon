@@ -21,5 +21,7 @@ declare module "@strudel/web" {
   export function setAudioContext(context: AudioContext): void;
   export function note(notes: string): Pattern;
   export function stack(...patterns: Pattern[]): Pattern;
+  /** Play patterns one per cycle (slowcat). */
+  export function cat(...patterns: Pattern[]): Pattern;
   export function hush(): void;
 }

@@ -2,9 +2,12 @@
  * Encode MusicPlan v2 bars as Strudel mini-notation.
  *
  * Each bar becomes one sixteen-step sequence where `@n` stretches an event or
- * rest over n steps, and chords are written `[a,b,c]`. The bars of a track are
- * wrapped in `<…>`, so Strudel plays one bar per cycle and the whole track
- * advances bar by bar. Only numbers are emitted; plan data is never evaluated.
+ * rest over n steps, and chords are written `[a,b,c]`. Bars stay separate
+ * strings: the session joins them with Strudel's `cat` (one bar per cycle).
+ * A single `<bar1 bar2 …>` string would be equivalent, but Strudel's
+ * mini-notation alternation slows down sharply with many children (measured
+ * at ~80 ms per scheduler query for 68 bars × 8 tracks), which starves the
+ * audio scheduler. Only numbers are emitted; plan data is never evaluated.
  */
 import type { MusicBar, MusicPlanV2 } from "../../domain/music-plan";
 
@@ -38,32 +41,30 @@ export function barVelocities(bar: MusicBar): string {
   return sequence(bar, (event) => String(round(event.velocity * bar.level)), "0");
 }
 
-/** Wrap per-bar sequences so Strudel plays one per cycle. */
-export function alternate(items: readonly string[]): string {
-  return items.length === 1 ? items[0] : `<${items.join(" ")}>`;
+/** One bar of a compiled v2 track: mini-notation for notes and velocities, and a cutoff. */
+export interface CompiledBar {
+  readonly notes: string;
+  readonly velocity: string;
+  readonly cutoff: number;
 }
 
-/** Compiled data for one v2 track; strings are mini-notation patterns. */
+/** Compiled data for one v2 track. The session joins its bars with Strudel's `cat`, one bar per cycle. */
 export interface CompiledTrackV2 {
-  readonly notes: string;
   readonly instrument: string;
   readonly gain: number;
-  readonly velocity: string;
-  readonly cutoff: string;
   readonly envelope: { readonly attack: number; readonly decay: number; readonly sustain: number; readonly release: number };
+  readonly bars: readonly CompiledBar[];
 }
 
-/** Compile every v2 track into note, velocity and cutoff patterns. */
+/** Compile every v2 track into per-bar note, velocity and cutoff data. */
 export function compileTracksV2(plan: MusicPlanV2): CompiledTrackV2[] {
   return plan.tracks.map((track) => ({
-    notes: alternate(track.bars.map(barNotes)),
     instrument: track.timbre.waveform,
     gain: track.gain,
-    velocity: alternate(track.bars.map(barVelocities)),
-    cutoff: alternate(track.bars.map((bar) => String(bar.cutoff))),
     envelope: {
       attack: track.timbre.attack, decay: track.timbre.decay,
       sustain: track.timbre.sustain, release: track.timbre.release,
     },
+    bars: track.bars.map((bar) => ({ notes: barNotes(bar), velocity: barVelocities(bar), cutoff: bar.cutoff })),
   }));
 }
