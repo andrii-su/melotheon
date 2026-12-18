@@ -43,7 +43,10 @@ export const CompositionRequestSchema = z.strictObject({
   tonic: z.number().int().min(0).max(11).optional(),
   volume: z.number().min(0).max(1),
   /** Per-role emphasis: 0 mutes a role, 1 is neutral, 2 strongly favours it. */
-  roles: z.partialRecord(z.enum(roles), z.number().min(0).max(2)).optional(),
+  roles: z.partialRecord(z.enum(roles), z.number().min(0).max(2)).optional()
+    .refine((emphasis) => emphasis === undefined || roles.some((role) => (emphasis[role] ?? 1) > 0), {
+      message: "At least one role must be allowed to play",
+    }),
 });
 /** What to compose: length, style timeline, emotion curve, and optional overrides. */
 export type CompositionRequest = z.infer<typeof CompositionRequestSchema>;
@@ -180,9 +183,12 @@ function activeRoles(state: BarState, emphasis: CompositionRequest["roles"]): Se
     return drumRoleSet.has(role) ? base * (0.4 + state.params.drumIntensity) : base;
   };
   const active = new Set(roles.filter((role) => score(role) > 0 && score(role) >= threshold));
-  if (!melodicRoles.some((role) => active.has(role))) {
-    const fallback = melodicRoles.reduce((best, role) => score(role) > score(best) ? role : best);
-    if (score(fallback) > 0) active.add(fallback);
+  const best = (candidates: readonly Role[]) => candidates.reduce((top, role) => score(role) > score(top) ? role : top);
+  if (!melodicRoles.some((role) => active.has(role)) && score(best(melodicRoles)) > 0) active.add(best(melodicRoles));
+  if (active.size === 0) {
+    // Nothing scores in this section (e.g. only muted or absent roles): keep any role the user allowed.
+    const allowed = roles.filter((role) => (emphasis?.[role] ?? 1) > 0);
+    active.add(score(best(allowed)) > 0 ? best(allowed) : allowed[0]);
   }
   return active;
 }
@@ -210,8 +216,8 @@ function styleLabel(mix: StyleMix): string {
   const entries = Object.entries(mix) as [keyof typeof styleProfiles, number][];
   const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
   return entries
-    .filter(([, weight]) => weight / total >= 0.15)
     .sort((a, b) => b[1] - a[1])
+    .filter(([, weight], index) => index === 0 || weight / total >= 0.15)
     .map(([id]) => styleProfiles[id].label)
     .join(" + ");
 }

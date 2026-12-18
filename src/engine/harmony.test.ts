@@ -57,5 +57,7 @@ describe("stabilizeChords", () => {
     expect(stabilizeChords(dorian, [{ root: 5, size: 3 }, { root: 5, size: 4 }, { root: 0, size: 3 }]))
       .toEqual([{ root: 0, size: 3 }, { root: 5, size: 4 }, { root: 0, size: 3 }]);
     expect(stabilizeChords({ tonic: 9, mode: "harmonicMinor" }, [{ root: 2, size: 3 }])).toEqual([{ root: 4, size: 3 }]);
+    // vii° → ii° (still diminished in harmonic minor) → iv.
+    expect(stabilizeChords({ tonic: 9, mode: "harmonicMinor" }, [{ root: 6, size: 3 }])).toEqual([{ root: 3, size: 3 }]);
   });
 });

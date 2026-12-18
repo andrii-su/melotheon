@@ -320,15 +320,15 @@ function interpolateMix(from: StyleMix, to: StyleMix, amount: number): StyleMix 
 }
 
 /**
- * Return the style mix at a position, crossfading between keyframes with a
- * smoothstep curve so transitions ease in and out.
+ * Return the normalised style mix at a position, crossfading between keyframes
+ * with a smoothstep curve so transitions ease in and out.
  *
  * @param timeline - Non-empty, sorted keyframes.
  * @param position - 0–1 through the piece (clamped).
  */
 export function mixAt(timeline: StyleTimeline, position: number): StyleMix {
   const t = Math.min(1, Math.max(0, position));
-  if (t <= timeline[0].at) return timeline[0].mix;
+  if (t <= timeline[0].at) return Object.fromEntries(normalizeMix(timeline[0].mix)) as StyleMix;
   for (let index = 1; index < timeline.length; index++) {
     const previous = timeline[index - 1];
     const current = timeline[index];
@@ -338,5 +338,5 @@ export function mixAt(timeline: StyleTimeline, position: number): StyleMix {
       return interpolateMix(previous.mix, current.mix, local * local * (3 - 2 * local));
     }
   }
-  return timeline[timeline.length - 1].mix;
+  return Object.fromEntries(normalizeMix(timeline[timeline.length - 1].mix)) as StyleMix;
 }

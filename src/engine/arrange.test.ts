@@ -66,7 +66,25 @@ describe("compose", () => {
     expect(plan.tracks.every((track) => track.gain === 0)).toBe(true);
   });
 
+  it("still plays when every melodic role is muted", () => {
+    const quiet = { valence: 0, arousal: 0, tension: 0, brightness: 0, density: 0 };
+    const plan = compose({
+      ...request, styles: [{ at: 0, mix: { ambient: 1 } }], emotion: [{ at: 0, emotion: quiet }],
+      roles: { pad: 0, chords: 0, arp: 0, lead: 0 },
+    });
+    expect(plan.tracks.length).toBeGreaterThan(0);
+    expect(plan.tracks.every((track) => !["pad", "chords", "arp", "lead"].includes(track.role))).toBe(true);
+  });
+
+  it("labels even an evenly spread mix with its heaviest style", () => {
+    const everything = { ambient: 1, lofi: 1, house: 1, techno: 1, synthwave: 1, jazz: 1, cinematic: 1, dnb: 1 };
+    const plan = compose({ ...request, styles: [{ at: 0, mix: everything }] });
+    expect(plan.timeline.every((bar) => bar.style.length > 0)).toBe(true);
+    expect(plan.title.startsWith("in ")).toBe(false);
+  });
+
   it("rejects invalid requests", () => {
+    expect(() => compose({ ...request, roles: { kick: 0, snare: 0, hat: 0, bass: 0, pad: 0, chords: 0, arp: 0, lead: 0 } })).toThrow();
     expect(() => compose({ ...request, bars: 2 })).toThrow();
     expect(() => compose({ ...request, styles: [] })).toThrow();
   });
