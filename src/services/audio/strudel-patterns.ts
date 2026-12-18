@@ -66,6 +66,8 @@ export function barGlides(bar: MusicBar): string {
 
 /** One bar of a compiled v2 track: mini-notation for notes and velocities, and a cutoff. */
 export interface CompiledBar {
+  /** The bar's index in the plan; it stays with the bar when playback is rotated to start elsewhere. */
+  readonly index: number;
   readonly notes: string;
   readonly velocity: string;
   readonly cutoff: number;
@@ -127,8 +129,8 @@ export function compileTracksV2(plan: MusicPlanV2): CompiledTrackV2[] {
         attack: track.timbre.attack, decay: track.timbre.decay,
         sustain: track.timbre.sustain, release: track.timbre.release,
       },
-      bars: track.bars.map((bar) => ({
-        notes: barNotes(bar), velocity: barVelocities(bar), cutoff: bar.cutoff,
+      bars: track.bars.map((bar, index) => ({
+        index, notes: barNotes(bar), velocity: barVelocities(bar), cutoff: bar.cutoff,
         ...(drumSound === undefined ? {} : { hits: barHits(bar, drumSound) }),
         ...(glides ? { glide: barGlides(bar) } : {}),
       })),

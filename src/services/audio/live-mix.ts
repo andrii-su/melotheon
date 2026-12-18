@@ -3,8 +3,8 @@
  * them through `signal()` at query time, so a change is heard at the next
  * scheduler tick without re-composing or restarting playback.
  */
-import { withMaster, type MixedBar } from "../../engine/auto-mix";
-import { neutralEffects, stripGain, type EffectParams } from "../../engine/effects";
+import { mixBar, neutralAutoBar, withMaster, type AutoBar, type MasterOverrides, type MixedBar } from "../../engine/auto-mix";
+import { neutralEffects, stripGain, type EffectParams, type MixerOverrides } from "../../engine/effects";
 import { roles, type Role } from "../../engine/styles";
 
 /** One instrument's live effect values and gain (0 when muted or not soloed). */
@@ -14,28 +14,44 @@ export interface LiveStrip extends EffectParams {
 
 type LiveBar = Readonly<Record<Role, LiveStrip>>;
 
-const neutralStrip: LiveStrip = { ...neutralEffects, gain: 1 };
-const neutralBar: LiveBar = Object.fromEntries(roles.map((role) => [role, neutralStrip])) as LiveBar;
-let current: readonly LiveBar[] = [neutralBar];
+let overrides: MixerOverrides = {};
+let master: MasterOverrides = {};
+/** Live values per plan mix, computed on first use and dropped when the overrides change. */
+let cache = new WeakMap<readonly AutoBar[], readonly LiveBar[]>();
+const neutralMix: readonly AutoBar[] = [neutralAutoBar];
+
+function liveBar({ strips, master: bus }: MixedBar): LiveBar {
+  return Object.fromEntries(roles.map((role) => [role, {
+    ...withMaster(strips[role].effect, bus, role), gain: stripGain(strips, role) * bus.level,
+  }])) as LiveBar;
+}
 
 /**
- * Apply the mix of every bar of the playing plan (master included); playing
- * patterns pick it up at their next query. An empty list resets to neutral.
+ * Apply the user's mixer and master overrides to every plan; playing patterns
+ * pick them up at their next query.
  */
-export function setLiveMix(bars: readonly MixedBar[]): void {
-  current = bars.length === 0 ? [neutralBar] : bars.map(({ strips, master }) => Object.fromEntries(roles.map((role) => [role, {
-    ...withMaster(strips[role].effect, master, role), gain: stripGain(strips, role) * master.level,
-  }])) as LiveBar);
+export function setMixOverrides(mixer: MixerOverrides, masterOverrides: MasterOverrides): void {
+  overrides = mixer;
+  master = masterOverrides;
+  cache = new WeakMap();
 }
 
-/** Return every role to neutral effects at full gain. */
+/** Drop every override: all plans play their automatic mix. */
 export function resetLiveMix(): void {
-  current = [neutralBar];
+  setMixOverrides({}, {});
 }
 
-/** The live values for `role` in `bar` (bars past the end wrap around, as playback loops). */
-export function liveStrip(role: Role, bar = 0): LiveStrip {
-  return current[((bar % current.length) + current.length) % current.length][role];
+/**
+ * The live values for `role` in bar `bar` of a plan's automatic `mix` (bars
+ * past the end wrap around, as playback loops); with no mix, neutral.
+ */
+export function liveStrip(role: Role, bar = 0, mix: readonly AutoBar[] = neutralMix): LiveStrip {
+  let bars = cache.get(mix);
+  if (!bars) {
+    bars = (mix.length > 0 ? mix : neutralMix).map((auto) => liveBar(mixBar(auto, overrides, master)));
+    cache.set(mix, bars);
+  }
+  return bars[((bar % bars.length) + bars.length) % bars.length][role];
 }
 
 /** Delay time in seconds for `beats` quarter notes at `cps` cycles (four-beat bars) per second. */
@@ -66,8 +82,8 @@ export type LiveControlName = typeof liveControlNames[number];
  *
  * @param cps - Cycles per second of the playing plan, for the delay time.
  */
-export function liveControls(role: Role, cps: number, bar = 0): Record<LiveControlName, number | undefined> {
-  const strip = liveStrip(role, bar);
+export function liveControls(role: Role, cps: number, bar = 0, mix?: readonly AutoBar[]): Record<LiveControlName, number | undefined> {
+  const strip = liveStrip(role, bar, mix);
   const unless = (value: number, neutral: number) => value === neutral ? undefined : value;
   return {
     // Waveshaping boosts small signals by (1 + shape) / (1 - shape); take it back so presets keep their level.
@@ -90,8 +106,8 @@ export function liveControls(role: Role, cps: number, bar = 0): Record<LiveContr
  * The low-pass cutoff of `role` in `bar`: the arrangement's cutoff scaled and
  * capped by the role's effects, and kept above its high-pass so a band never closes.
  */
-export function liveCutoff(role: Role, cutoff: number, bar = 0): number {
-  const strip = liveStrip(role, bar);
+export function liveCutoff(role: Role, cutoff: number, bar = 0, mix?: readonly AutoBar[]): number {
+  const strip = liveStrip(role, bar, mix);
   const lowPass = Math.min(cutoff * strip.lpfScale, strip.lpfCeiling);
   return strip.hpf > neutralEffects.hpf ? Math.max(lowPass, strip.hpf * 1.5) : lowPass;
 }

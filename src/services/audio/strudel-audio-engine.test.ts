@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { neutralAutoBar } from "../../engine/auto-mix";
 import { compileMusicPlan, startingAt, StrudelAudioEngine, type CompiledPlan, type StrudelSession } from "./strudel-audio-engine";
 import type { MusicPlan } from "../../domain/music-plan";
 import { compose } from "../../engine/arrange";
@@ -39,6 +40,7 @@ describe("MusicPlan compilation", () => {
       cps: 0.5,
       bars: 1,
       tracks: [{ notes: "60 ~ 64 67", instrument: "sine", gain: 0.2 }],
+      mix: [neutralAutoBar],
     });
   });
 
@@ -62,7 +64,9 @@ describe("MusicPlan v2 compilation", () => {
       }],
       timeline: [0, 1].map(() => ({ chord: "I", style: "House", mode: "ionian", energy: 1, tension: 0, valence: 1, arousal: 1, motif: [] })),
     });
+    expect(result.mix).toHaveLength(2);
     expect(result).toEqual({
+      mix: result.mix,
       cps: 0.5,
       bars: 2,
       swing: 0.3,
@@ -70,8 +74,8 @@ describe("MusicPlan v2 compilation", () => {
         role: "bass", instrument: "triangle", gain: 0.3,
         envelope: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.1 },
         bars: [
-          { notes: "[36@4 ~@12]", velocity: "[0.5@4 0@12]", cutoff: 900 },
-          { notes: "~", velocity: "0", cutoff: 900 },
+          { index: 0, notes: "[36@4 ~@12]", velocity: "[0.5@4 0@12]", cutoff: 900 },
+          { index: 1, notes: "~", velocity: "0", cutoff: 900 },
         ],
       }],
     });
@@ -94,7 +98,10 @@ describe("startingAt", () => {
       const moved = rotated.tracks[index];
       if (!("bars" in moved)) throw new Error("expected v2 tracks");
       for (let bar = 0; bar < 16; bar++) expect(moved.bars[bar]).toEqual(track.bars[(bar + 5) % 16]);
+      // Each bar keeps its plan index, so the live mix still reads that bar's values after a seek.
+      expect(moved.bars[0].index).toBe(5);
     });
+    expect(rotated.mix).toBe(compiled.mix);
   });
 
   it("wraps bars outside the plan", () => {

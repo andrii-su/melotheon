@@ -1,4 +1,5 @@
 import { MusicPlanSchema, type MusicPlan } from "../../domain/music-plan";
+import { autoMixTimeline, type AutoBar } from "../../engine/auto-mix";
 import type { AudioEngine } from "./audio-engine";
 import { compileTracksV2, type CompiledTrackV2 } from "./strudel-patterns";
 
@@ -20,6 +21,11 @@ export interface CompiledPlan {
   /** v2 only: 0–1 swing of off-beat sixteenths. */
   readonly swing?: number;
   readonly tracks: readonly CompiledTrack[];
+  /**
+   * The plan's automatic mix per bar. Each plan's patterns read their own, so a
+   * queued endless chapter plays its mix from its first note.
+   */
+  readonly mix: readonly AutoBar[];
 }
 
 /**
@@ -29,10 +35,12 @@ export interface CompiledPlan {
  */
 export function compileMusicPlan(input: MusicPlan): CompiledPlan {
   const plan = MusicPlanSchema.parse(input);
-  if (plan.version === 2) return { cps: plan.bpm / 240, bars: plan.bars, swing: plan.swing, tracks: compileTracksV2(plan) };
+  const mix = autoMixTimeline(plan);
+  if (plan.version === 2) return { cps: plan.bpm / 240, bars: plan.bars, swing: plan.swing, tracks: compileTracksV2(plan), mix };
   return {
     cps: plan.bpm / 240,
     bars: 1,
+    mix,
     tracks: plan.tracks.map((track) => ({
       notes: track.notes.map((note) => note === null ? "~" : String(note)).join(" "),
       instrument: track.instrument,

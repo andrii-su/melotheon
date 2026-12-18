@@ -23,7 +23,7 @@ export function App() {
   // The mixer acts on what plays; before playback it shows the composed plan.
   const mixedPlan = activePlan?.version === 2 && status === "playing" ? activePlan : plan;
   const autoMix = useAutoMix(mixedPlan);
-  useLiveMix(autoMix, settings.mixer, settings.master);
+  useLiveMix(settings.mixer, settings.master);
   const mixFollows = mixedPlan === activePlan && status === "playing" && currentBar !== null;
   // The playhead belongs to the playing plan; show it only when that is the one on screen.
   const timelineBar = activePlan === plan ? currentBar : null;

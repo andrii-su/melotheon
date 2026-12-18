@@ -13,7 +13,7 @@ import {
 } from "./effects";
 import { emotionPresets, type EmotionPreset } from "./emotion";
 import { styleFamilies, type FamilyId } from "./genre-map";
-import { blendStyles, normalizeMix, roles, styleProfiles, type Role, type StyleMix } from "./styles";
+import { blendLevels, normalizeMix, roles, styleProfiles, type Role, type StyleMix } from "./styles";
 
 /** The master bus: values every instrument shares. */
 export interface MasterParams {
@@ -240,13 +240,7 @@ export const neutralAutoBar: AutoBar = {
  * along the path is applied live.
  */
 function relativeLevels(mixes: readonly StyleMix[]): Record<Role, number>[] {
-  const cache = new Map<string, Readonly<Record<Role, number>>>();
-  const levels = mixes.map((mix) => {
-    const key = JSON.stringify(mix);
-    const value = cache.get(key) ?? blendStyles(mix).levels;
-    cache.set(key, value);
-    return value;
-  });
+  const levels = mixes.map((mix) => blendLevels(normalizeMix(mix)));
   const mean = Object.fromEntries(roles.map((role) => [role, levels.reduce((sum, entry) => sum + entry[role], 0) / levels.length]));
   return levels.map((entry) => Object.fromEntries(roles.map((role) => [role, entry[role] / mean[role]])) as Record<Role, number>);
 }
@@ -288,7 +282,8 @@ export function mixBar(auto: AutoBar, overrides: MixerOverrides, master: MasterO
     const autoAmount = sharesTotal(shares);
     const common = { volume: override.volume ?? volume, muted: override.muted ?? false, solo: override.solo ?? false };
     if (override.preset !== undefined) {
-      const amount = override.amount ?? (autoAmount > 0 ? autoAmount : defaultStrip.amount);
+      // A fixed default, not the automatic total: that belongs to other presets and would make the amount jump.
+      const amount = override.amount ?? defaultStrip.amount;
       return [role, { ...common, preset: override.preset, amount, effect: resolveEffects(override.preset, amount, role) }];
     }
     const preset = dominantPreset(shares);

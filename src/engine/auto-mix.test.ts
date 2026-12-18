@@ -189,8 +189,14 @@ describe("mixBar", () => {
     expect(mixBar(neutralAutoBar, { lead: { amount: 1 } }, {}).strips.lead.effect).toEqual(neutralEffects);
   });
 
-  it("starts a newly chosen preset at the default amount on a dry strip", () => {
+  it("keeps a chosen preset at a steady amount while the automatic mix moves", () => {
     expect(mixBar(neutralAutoBar, { lead: { preset: "atmosphere" } }, {}).strips.lead.amount).toBe(0.5);
+    expect(mixBar(auto, { lead: { preset: "atmosphere" } }, {}).strips.lead.amount).toBe(0.5);
+    expect(mixBar(auto, { lead: { preset: "atmosphere", amount: 0.2 } }, {}).strips.lead.amount).toBe(0.2);
+  });
+
+  it("plays a dry strip dry even when its amount is set", () => {
+    expect(mixBar(neutralAutoBar, { lead: { amount: 0.8 } }, {}).strips.lead).toMatchObject({ preset: "dry", effect: neutralEffects });
   });
 });
 

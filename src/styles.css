@@ -177,8 +177,11 @@ button.chip-button.emphasis-off { text-decoration: line-through; color: #8a8fa3;
 .effects-row { display: grid; grid-template-columns: 70px minmax(160px, 1.4fr) 1fr 1fr auto auto; align-items: center; gap: 10px; }
 .effects-master { grid-template-columns: 70px 1fr 1fr 1fr; padding-top: 10px; border-top: 1px solid #262a36; }
 .effects-control { display: grid; gap: 3px; min-width: 0; }
-.control-state { justify-self: start; height: 16px; line-height: 14px; font-size: 10px; letter-spacing: 0.04em; color: #6f7487; }
-button.control-state.manual { padding: 0 6px; background: #2b2440; color: #e5ddff; border: 1px solid #8a7cad; border-radius: 999px; font-size: 10px; }
+button.control-state { justify-self: start; height: 16px; padding: 0 6px; line-height: 14px; font-size: 10px; letter-spacing: 0.04em; color: #6f7487; background: transparent; border: 1px solid transparent; border-radius: 999px; }
+button.control-state[aria-disabled="true"] { cursor: default; }
+button.control-state[aria-disabled="true"]:hover { background: transparent; }
+button.chip-button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+button.control-state.manual { background: #2b2440; color: #e5ddff; border-color: #8a7cad; }
 button.control-state.manual:hover { background: #3a3157; }
 .effects-name { font-size: 13px; color: #e5ddff; }
 .effects-row select { min-width: 0; padding: 7px 8px; background: #151822; color: #c5c8d5; border: 1px solid #404555; border-radius: 8px; font: inherit; font-size: 12px; }
