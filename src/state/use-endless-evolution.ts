@@ -22,6 +22,26 @@ export function handOverDelayMs(now: number, startedAt: number, bars: number, bp
 }
 
 /**
+ * Remembers which playing plan the settings were last evolved from. A seek
+ * replays that plan and cancels the queued next cycle; when its hand-over
+ * comes round again, the already composed cycle is reused instead of evolving
+ * a second time (which would skip a cycle and change the seeds).
+ */
+export class EvolutionMemory {
+  private from: MusicPlan | null = null;
+
+  /** What to do when the hand-over timer fires while `active` plays. */
+  next(active: MusicPlan): "evolve" | "reuse" {
+    return this.from === active ? "reuse" : "evolve";
+  }
+
+  /** Record that the settings were evolved while `active` played. */
+  evolved(active: MusicPlan): void {
+    this.from = active;
+  }
+}
+
+/**
  * In endless mode, evolve the settings shortly before the playing arrangement
  * ends and queue the newly composed plan to follow it without a gap.
  *
@@ -44,6 +64,10 @@ export function useEndlessEvolution(
   const pending = useRef<number | null>(null);
   /** A continuation is queued and has not started yet. */
   const queued = useRef(false);
+  const memory = useRef(new EvolutionMemory());
+  /** The latest draft, for timers that outlive the render that set them. */
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
 
   // The queued plan has started (or playback changed): a new hand-over may be planned.
   useEffect(() => { queued.current = false; }, [active, status, startedAt]);
@@ -56,7 +80,16 @@ export function useEndlessEvolution(
     const revision = player.revision;
     const timer = window.setTimeout(() => {
       if (player.revision !== revision) return;
+      if (memory.current.next(active) === "reuse") {
+        // A seek cancelled the queued cycle: queue the one already composed.
+        const next = latestDraft.current;
+        if (next === null || next === active) return;
+        queued.current = true;
+        void player.continueWith(next);
+        return;
+      }
       pending.current = revision;
+      memory.current.evolved(active);
       // Continue in the key the arrangement ended in: long arrangements modulate.
       const endKey = active.timeline[active.timeline.length - 1]?.key ?? active.key;
       evolve(tonicOfKeyName(endKey) ?? tonicOfKeyName(active.key) ?? 0);
