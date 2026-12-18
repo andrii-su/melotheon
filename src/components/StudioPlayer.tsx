@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import type { MusicPlanV2 } from "../domain/music-plan";
+import { player } from "../services/audio/player";
+import { preloadStrudel } from "../services/audio/strudel-audio-engine";
+import { usePlayerStore } from "../state/player-store";
+
+interface StudioPlayerProps {
+  plan: MusicPlanV2 | null;
+  error: string | null;
+  currentBar: number | null;
+}
+
+const LOAD_ERROR = "Unable to load the audio engine. Please retry.";
+
+/** Play/Stop for the composed plan; changed settings can be applied while playing. */
+export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
+  const { status, error: playError, plan: activePlan } = usePlayerStore();
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const changed = plan !== null && plan !== activePlan;
+
+  const load = () => {
+    setLoadError(null);
+    void preloadStrudel().then(() => setReady(true)).catch(() => setLoadError(LOAD_ERROR));
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    void preloadStrudel().then(() => { if (mounted) setReady(true); }).catch(() => { if (mounted) setLoadError(LOAD_ERROR); });
+    const stop = () => { void player.stop(); };
+    window.addEventListener("pagehide", stop);
+    return () => {
+      mounted = false;
+      window.removeEventListener("pagehide", stop);
+      stop();
+    };
+  }, []);
+
+  const section = activePlan?.version === 2 && currentBar !== null
+    ? activePlan.sections.find((entry) => currentBar < entry.startBar + entry.bars)
+    : undefined;
+
+  return (
+    <section className="demo-player" aria-labelledby="player-title">
+      <p className="eyebrow">Listen</p>
+      <h2 id="player-title">{plan?.title ?? "Nothing to play yet"}</h2>
+      {plan && <p>{plan.bpm} BPM · {plan.key} · {plan.bars} bars · {plan.tracks.length} instruments · loops at the end</p>}
+      <div className="transport">
+        <button onClick={() => { if (plan) void player.play(plan); }}
+          disabled={!ready || !plan || status === "loading" || (status === "playing" && !changed)}>
+          {!ready ? "Loading engine…" : status === "loading" ? "Starting…" : status === "playing" ? (changed ? "Apply & replay" : "Playing") : "Play"}
+        </button>
+        <button className="secondary" onClick={() => void player.stop()} disabled={status !== "loading" && status !== "playing" && status !== "error"}>
+          Stop
+        </button>
+        {loadError && <button className="secondary" onClick={load}>Retry loading</button>}
+      </div>
+      {status === "playing" && currentBar !== null && (
+        <p className="now-playing">Bar {currentBar + 1}{section ? ` · ${section.kind}` : ""}</p>
+      )}
+      {status === "playing" && changed && <p className="pending-changes">Your new settings are ready to apply.</p>}
+      {error && <p className="selection-error">{error}</p>}
+      <p className="player-status" role="status" aria-live="polite">Player: {status}</p>
+      {(playError || loadError) && <p className="player-error" role="alert">{playError || loadError}</p>}
+    </section>
+  );
+}

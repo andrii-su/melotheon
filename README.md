@@ -5,14 +5,16 @@ the same frontend in a Tauri 2 desktop application.
 
 ## Status
 
-The Web app includes a Strudel demo player with Play/Stop, a validated
-MusicPlan, a Zustand player store, and a dormant Tauri shell. The composer blends
-selected genre motifs into a four-beat loop with adjustable mood, tempo,
-energy, and volume. Audio starts only
-after pressing Play; no samples, API keys, or LLM calls are needed.
+The Web app is a generative music studio. A seeded engine (`src/engine/`)
+composes multi-section arrangements (intro, build, drop, break, outro) that
+evolve over time: motifs mutate, progressions vary, styles crossfade, and an
+emotion curve shapes tempo, harmony, density and timbre. Strudel plays the
+result with built-in synths. Audio starts only after pressing Play; no
+samples, API keys, or LLM calls are needed.
 
-Prompt generation and IndexedDB persistence are still integration contracts,
-not implemented features. No LLM provider or backend is configured.
+Prompts are interpreted locally by a keyword parser (English and Ukrainian).
+An LLM adapter exists behind the same interface but no backend is configured.
+IndexedDB persistence is still a contract.
 
 ## MVP stack
 
@@ -71,9 +73,11 @@ compilation still requires downloading crates missing from the local cache.
 
 ## Structure
 
-- `src/App.tsx` — shared landing screen.
-- `src/domain/` — MusicPlan schema and validation tests.
-- `src/state/` — player store and state tests.
+- `src/App.tsx` — the studio screen; `src/components/` holds its panels.
+- `src/engine/` — pure, seeded generative engine (theory, harmony, rhythm,
+  motifs, emotion, styles, form, arrangement, prompt parser).
+- `src/domain/` — MusicPlan v1/v2 schemas and studio settings.
+- `src/state/` — player and studio stores, composition and playhead hooks.
 - `src/services/` — Strudel audio implementation, player controller, and LLM/IndexedDB contracts.
 - `src-tauri/` — deferred Rust desktop shell and Tauri configuration.
 - `docs/` — architecture, roadmap, and implementation notes.
@@ -99,29 +103,33 @@ before distributing or hosting an integrated product.
 
 ## Playback verification
 
-Automated tests cover MusicPlan compilation, four-beat timing, player state,
+Automated tests cover the engine (determinism, theory, form, arrangement),
+prompt parsing, MusicPlan validation and compilation, player state,
 initialization failures, replay, cancellation during startup, and disposal.
 Run `npm test` and `npm run build` after changes.
 
 Manual browser check: Play should start the selected mix and show `playing`;
 Stop should silence it and show `ready`; Play should restart it. Also test
-keyboard activation and Stop while `Starting…` is visible. A browser/audio
-smoke test has not yet been completed in the development environment.
+keyboard activation and Stop while `Starting…` is visible. Headless Chromium
+has been used to check that generated plans start and keep the scheduler on
+time; nobody has listened to the output yet.
 
-## Composer controls
+## Studio controls
 
-- **Genres:** select one or more of Ambient, Lo-fi, House, Techno, Synthwave,
-  and Jazz. Each adds an illustrative synth motif alongside a shared bass.
-- **Mood:** Bright, Warm, Melancholic, or Dark selects a different scale.
-- **Tempo:** 30–300 BPM.
-- **Energy:** 0–100%, controlling note density within the bar.
-- **Volume:** 0–100%, scaling all voices with a bounded combined gain.
+1. **Prompt:** describe the music ("calm dreamy ambient that slowly builds,
+   then energetic house", "сумний лоуфай з трохи джазу, без барабанів").
+   Interpreting fills the controls below and lists the recognised terms.
+2. **Style mix:** weights for Ambient, Lo-fi, House, Techno, Synthwave, Jazz,
+   Cinematic and Drum & Bass; optionally crossfade to a different end mix.
+3. **Emotion spectrum:** drag the start (S) and end (E) points on the
+   valence/arousal pad, adjust tension, brightness and density, and choose
+   the journey (hold, glide, rise to a climax, swing, go and come back).
+4. **Arrangement:** length in bars, tempo (auto from style and emotion, or
+   fixed), volume, seed and **New variation**, and per-instrument emphasis
+   (auto → more → off).
+5. **Timeline:** sections, energy and tension curves, instrument activity and
+   per-bar chord, mode, style and motif changes; a playhead follows playback.
 
-Controls edit a draft in Zustand. Press Play to hear it, or Apply & replay
-while a different mix is playing. Changes restart the loop; they are not live
-automation. Reset controls restores the draft defaults without altering the
-current playback. With no genre selected, playback of a new mix is disabled;
-Stop still works for the active mix.
-
-These are deterministic local synth previews, not full genre arrangements or
-LLM-generated music. Presets and controls are not persisted across reloads yet.
+Play composes the current settings; while playing, changed settings can be
+applied with Apply & replay. The arrangement loops at the end. The same
+settings and seed always give the same music.

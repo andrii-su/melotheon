@@ -1,0 +1,42 @@
+import { create } from "zustand";
+import { applyIntent, defaultStudioSettings, type StudioSettings } from "../domain/studio";
+import type { Emotion } from "../engine/emotion";
+import type { MusicIntent, PromptMatch } from "../engine/prompt";
+
+/** Which emotion point the spectrum controls edit. */
+export type EmotionTarget = "start" | "end";
+
+interface StudioState {
+  settings: StudioSettings;
+  /** Terms recognised in the last interpreted prompt. */
+  matches: readonly PromptMatch[];
+  /** Provider that interpreted the last prompt. */
+  interpretedBy: string | null;
+  update: (change: Partial<StudioSettings>) => void;
+  /** Edit one emotion point; this drops any prompt-specific curve. */
+  setEmotion: (target: EmotionTarget, emotion: Emotion) => void;
+  applyInterpretation: (intent: MusicIntent, matches: readonly PromptMatch[], provider: string) => void;
+  /** Pick a new random seed, giving a new variation of the same settings. */
+  reseed: () => void;
+  reset: () => void;
+}
+
+// Settings are an editable draft; the UI composes and plays them on demand.
+export const useStudioStore = create<StudioState>()((set) => ({
+  settings: defaultStudioSettings,
+  matches: [],
+  interpretedBy: null,
+  update: (change) => set((state) => ({ settings: { ...state.settings, ...change } })),
+  setEmotion: (target, emotion) => set((state) => ({
+    settings: {
+      ...state.settings,
+      ...(target === "start" ? { startEmotion: emotion } : { endEmotion: emotion }),
+      promptCurve: null,
+    },
+  })),
+  applyInterpretation: (intent, matches, provider) => set((state) => ({
+    settings: applyIntent(state.settings, intent), matches, interpretedBy: provider,
+  })),
+  reseed: () => set((state) => ({ settings: { ...state.settings, seed: Math.random().toString(36).slice(2, 8) } })),
+  reset: () => set({ settings: defaultStudioSettings, matches: [], interpretedBy: null }),
+}));

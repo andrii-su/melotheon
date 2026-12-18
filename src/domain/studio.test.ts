@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { compose } from "../engine/arrange";
+import { emotionPresets, sampleCurve } from "../engine/emotion";
+import { parsePrompt } from "../engine/prompt";
+import { applyIntent, defaultStudioSettings, emotionCurve, styleTimeline, toCompositionRequest } from "./studio";
+
+describe("studio settings", () => {
+  it("compose into a valid plan by default", () => {
+    const request = toCompositionRequest(defaultStudioSettings);
+    expect(request).not.toBeNull();
+    expect(compose(request!).bars).toBe(defaultStudioSettings.bars);
+  });
+
+  it("need at least one style", () => {
+    expect(toCompositionRequest({ ...defaultStudioSettings, startMix: {} })).toBeNull();
+    expect(toCompositionRequest({ ...defaultStudioSettings, startMix: { jazz: 0 } })).toBeNull();
+  });
+
+  it("crossfade only when the end mix has weight", () => {
+    expect(styleTimeline({ ...defaultStudioSettings, endMix: null })).toHaveLength(1);
+    expect(styleTimeline({ ...defaultStudioSettings, endMix: {} })).toHaveLength(1);
+    expect(styleTimeline(defaultStudioSettings)).toHaveLength(2);
+  });
+
+  it("build the journey from start, end and shape unless a prompt curve is kept", () => {
+    const steady = emotionCurve({ ...defaultStudioSettings, shape: "steady" });
+    expect(steady).toEqual([{ at: 0, emotion: defaultStudioSettings.startEmotion }]);
+    const custom = [{ at: 0, emotion: emotionPresets.sad }, { at: 0.5, emotion: emotionPresets.epic }, { at: 1, emotion: emotionPresets.sad }];
+    expect(emotionCurve({ ...defaultStudioSettings, promptCurve: custom })).toBe(custom);
+  });
+
+  it("fall back to a default seed when blank", () => {
+    expect(toCompositionRequest({ ...defaultStudioSettings, seed: "  " })!.seed).toBe("melotheon");
+  });
+
+  it("take styles, emotions, tempo and instruments from an interpreted prompt", () => {
+    const { intent } = parsePrompt("sad jazz then happy house at 110 bpm, no drums");
+    const settings = applyIntent({ ...defaultStudioSettings, seed: "keep" }, intent);
+    expect(settings.startMix).toEqual({ jazz: 1 });
+    expect(settings.endMix).toEqual({ house: 1 });
+    expect(settings.startEmotion).toEqual(emotionPresets.sad);
+    expect(settings.endEmotion).toEqual(emotionPresets.happy);
+    expect(settings.bpm).toBe(110);
+    expect(settings.roles).toEqual({ kick: 0, snare: 0, hat: 0 });
+    expect(settings.seed).toBe("keep");
+    const request = toCompositionRequest(settings)!;
+    expect(sampleCurve(request.emotion, 1)).toEqual(emotionPresets.happy);
+  });
+
+  it("keep a detailed prompt curve", () => {
+    const { intent } = parsePrompt("epic cinematic that builds to a climax");
+    const settings = applyIntent(defaultStudioSettings, intent);
+    expect(settings.promptCurve).toEqual(intent.emotion);
+    expect(settings.endMix).toBeNull();
+  });
+});
