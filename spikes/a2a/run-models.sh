@@ -16,8 +16,8 @@ LIMIT=${LIMIT:-900}   # owner's rule: a model slower than 15 min per clip is sto
 THREADS=$(nproc)
 mkdir -p "$OUT/logs" "$WORK/bin" "$WORK/models" "$WORK/wav"
 
-RELEASE=https://github.com/0xShug0/audio.cpp/releases/download/v0.9.8-mr3-acemusic/audio-v0.9.8-mr3-acemusic-bin-ubuntu-x64-cpu.tar.gz
-RELEASE_SHA256=adb8fa3a228a799a6580486a3de288dff4f7012ddc11f013e4298c3ef23b9f95
+RELEASE=https://github.com/0xShug0/audio.cpp/releases/download/v0.9.8-mr3-acemusic/audio-v0.9.8-mr3-acemusic-bin-ubuntu-x64-cpu-portable.tar.gz
+RELEASE_SHA256=297a5177a19edf9345af5409877c0c91f0b239650959b23fb4ca5ffb6be33b9e
 case $MODEL in
   ace|ace2|ace3)
     URL=https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/6cfb9fb92f11caa4c99665eff95f9ed44daad818/ACE-Step1.5-GGUF/turbo/ace-step-1.5-turbo-q8_0.gguf
@@ -37,10 +37,11 @@ clip_field() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1]))[sys.a
   echo "cpu: $(lscpu | sed -n 's/^Model name: *//p'), $THREADS threads; ram: $(free -g | awk '/Mem:/{print $2}') GiB"
 } | tee "$OUT/machine-$MODEL.txt"
 
+# The portable build: the native one died with SIGILL on a Zen 4 runner.
 curl -sSfL -o "$WORK/bin.tgz" "$RELEASE"
 echo "$RELEASE_SHA256  $WORK/bin.tgz" | sha256sum -c -
 tar xzf "$WORK/bin.tgz" -C "$WORK/bin"
-BIN=$WORK/bin/audiocpp_cli
+BIN=$(find "$WORK/bin" -name audiocpp_cli -type f | head -1)
 
 mkdir -p "$(dirname "$FILE")"
 start=$(date +%s)
