@@ -25,6 +25,14 @@ export function softClipCurve(samples: number): Float32Array<ArrayBuffer> {
   return curve;
 }
 
+/** The final node before the speakers and its context, once playback has started. */
+export interface MasterOutput {
+  readonly context: AudioContext;
+  readonly node: AudioNode;
+}
+
+let output: MasterOutput | null = null;
+
 /**
  * Insert pre-gain → soft clipper between `source` and the speakers. The curve
  * already outputs the real amplitude, so no gain follows the clipper.
@@ -34,4 +42,10 @@ export function connectMasterLimiter(context: AudioContext, source: AudioNode): 
   const clipper = new WaveShaperNode(context, { curve: softClipCurve(4097), oversample: "4x" });
   source.disconnect();
   source.connect(toShaper).connect(clipper).connect(context.destination);
+  output = { context, node: clipper };
+}
+
+/** What the speakers get, for recording; null until the audio session has started. */
+export function masterOutput(): MasterOutput | null {
+  return output;
 }

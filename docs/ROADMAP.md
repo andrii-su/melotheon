@@ -52,7 +52,7 @@
 - [x] Seeking: restart from bar N, ±8 bars, click on the timeline.
 - [x] Per-instrument effects with presets, live control and a master limiter.
 - [x] Effects and mix follow the genre path and mood automatically, with manual overrides.
-- [ ] Import model-rendered audio: A/B with the draft, waveform, similarity, export.
+- [x] Import model-rendered audio: A/B with the draft, waveform, similarity, export.
 - [ ] Local AI render (ACE-Step 1.5 via audio.cpp on the user's machine), with presets "Close to draft" and "Freer".
 - [x] Genre map: draw a path through a map of genres; playback follows it.
 - [x] Genres: hip hop, trap, drill, pop, deathcore, phonk, funk, reggaeton.
