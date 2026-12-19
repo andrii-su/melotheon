@@ -13,7 +13,7 @@ import {
 export const COMPANION_URL = "http://127.0.0.1:7311";
 
 /** Shown when the companion does not answer. */
-export const NOT_RUNNING_HINT = "The local render engine is not running. npm run dev starts it with the app (or run npm run render-companion); first time: scripts/setup-render-mac.sh, see docs/local-render.md.";
+export const NOT_RUNNING_HINT = "The local render engine is not running: press Start engine, or run npm run render-companion in a terminal (first time: scripts/setup-render-mac.sh, see docs/local-render.md).";
 
 /** How long a health check may take; a companion that does not answer in time counts as not running. */
 export const HEALTH_TIMEOUT_MS = 4000;

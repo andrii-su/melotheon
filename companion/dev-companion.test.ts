@@ -3,9 +3,17 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { companionArgs, devOrigins, nodeRunsTypeScript, PORT_IN_USE_EXIT } from "./dev-companion.ts";
+import { CompanionProcess, companionArgs, controlAllowed, devOrigins, nodeRunsTypeScript, PORT_IN_USE_EXIT, type CompanionState } from "./dev-companion.ts";
 
-describe("dev companion", () => {
+const entry = fileURLToPath(new URL("./main.ts", import.meta.url));
+const quiet = () => {};
+
+async function until(process: CompanionProcess, state: CompanionState): Promise<void> {
+  for (let tries = 0; tries < 200 && process.status().state !== state; tries++) await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(process.status().state).toBe(state);
+}
+
+describe("dev companion helpers", () => {
   it("needs a Node.js that runs .ts files without flags", () => {
     expect(nodeRunsTypeScript("22.12.0")).toBe(false);
     expect(nodeRunsTypeScript("22.17.1")).toBe(false);
@@ -20,10 +28,53 @@ describe("dev companion", () => {
       "--allow-origin", "http://127.0.0.1:5173", "--allow-origin", "http://localhost:5173",
     ]);
   });
+
+  it("accepts control requests only from the app", () => {
+    const origins = devOrigins(1420);
+    expect(controlAllowed({ headers: { "x-melotheon": "1", origin: "http://127.0.0.1:1420" } }, origins)).toBe(true);
+    expect(controlAllowed({ headers: { "x-melotheon": "1" } }, origins)).toBe(true);
+    expect(controlAllowed({ headers: { "x-melotheon": "1", origin: "https://evil.example" } }, origins)).toBe(false);
+    expect(controlAllowed({ headers: { origin: "http://127.0.0.1:1420" } }, origins)).toBe(false);
+  });
+});
+
+describe("CompanionProcess", () => {
+  it("starts the companion, keeps its log, and stops it", async () => {
+    const companion = new CompanionProcess(entry, quiet);
+    expect((await companion.start(1420, ["--mock", "--port", "0"])).state).toBe("starting");
+    await until(companion, "running");
+    expect(companion.status().log[0]).toMatch(/^Melotheon render companion on .*mock/);
+    expect((await companion.start(1420, ["--mock", "--port", "0"])).state).toBe("running");
+    expect(companion.stop().state).toBe("stopped");
+  });
+
+  it("reports another companion on the port as elsewhere", async () => {
+    const taken = createServer();
+    await new Promise<void>((resolve) => taken.listen(0, "127.0.0.1", resolve));
+    try {
+      const companion = new CompanionProcess(entry, quiet);
+      await companion.start(1420, ["--mock", "--port", String((taken.address() as AddressInfo).port)]);
+      await until(companion, "elsewhere");
+    } finally {
+      await new Promise<void>((resolve) => taken.close(() => resolve()));
+    }
+  });
+
+  it("reports an engine that exits with an error, with its output", async () => {
+    const companion = new CompanionProcess(entry, quiet);
+    await companion.start(1420, ["--no-such-option"]);
+    await until(companion, "exited");
+    expect(companion.status().error).toContain("exit code");
+    expect(companion.status().log.join("\n")).toContain("no-such-option");
+  });
+
+  it("refuses to start on a Node.js that cannot run it", async () => {
+    const status = await new CompanionProcess(entry, quiet, "22.12.0").start(1420);
+    expect(status).toMatchObject({ state: "unavailable", error: expect.stringContaining("22.18") });
+  });
 });
 
 describe("companion process", () => {
-  const entry = fileURLToPath(new URL("./main.ts", import.meta.url));
   const exitOf = (child: ChildProcess) => new Promise<number | null>((resolve) => child.on("exit", (code) => resolve(code)));
 
   it("exits with PORT_IN_USE_EXIT when its port is taken", async () => {

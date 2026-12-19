@@ -131,7 +131,7 @@ time; nobody has listened to the output yet.
 
 Melotheon can re-render a draft with ACE-Step 1.5 on your own computer
 (Apple Silicon Mac first). Set it up once with `scripts/setup-render-mac.sh`,
-then `npm run dev` starts the render companion with the app. See
+then press **Start engine** in the app's Local AI render box (`npm run dev`). See
 [docs/local-render.md](docs/local-render.md).
 
 ## Studio controls

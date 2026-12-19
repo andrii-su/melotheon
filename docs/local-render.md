@@ -44,16 +44,20 @@ downloaded again. `MELOTHEON_SKIP_CHECK=1` skips the test render.
 npm run dev
 ```
 
-This starts the app and the render companion together; the companion's lines
-start with `[companion]` and say which engine and model it found, or what
-is missing. Open http://127.0.0.1:1420. The **Local AI render** box in the
-sidebar shows "Local engine ready" when it finds the companion; while it is
-not ready it checks again every 5 seconds and when the window regains focus.
+Open http://127.0.0.1:1420 and press **Start engine** in the **Local AI
+render** box in the sidebar. The dev server starts the render companion; the
+box shows "Starting the engine…", then "Local engine ready" (or what is
+missing), and **Engine log** shows its output (also printed in the terminal
+with `[companion]`). **Stop engine** stops it; it also stops with
+`npm run dev`. While the engine is not ready the box checks again every 5
+seconds and when the window regains focus.
 
+![Start engine and its log](screenshots/start-engine.png)
+
+`MELOTHEON_COMPANION=auto npm run dev` starts the engine with the dev server.
 For the desktop app, or to run the companion on its own, use
-`npm run render-companion` in a terminal (`MELOTHEON_COMPANION=0 npm run dev`
-then skips the built-in one). Node.js 22.18 or newer is needed: older
-versions cannot run the companion's TypeScript, and `npm run dev` says so.
+`npm run render-companion` in a terminal. Node.js 22.18 or newer is needed:
+older versions cannot run the companion's TypeScript, and the box says so.
 
 ## Presets
 
@@ -105,9 +109,9 @@ Apache-2.0. Commercial use is allowed.
 - **"No render engine configured"**: run `scripts/setup-render-mac.sh`.
 - **"The model weights … are missing"**: the cache moved or was cleared;
   run the script again.
-- **The app says the engine is not running**: look for `[companion]` lines
-  in the `npm run dev` output. "another companion already runs" means an old
-  one (from `npm run render-companion`) holds port 7311: stop it, or restart
-  it with `-- --allow-origin http://127.0.0.1:<port>` for a dev server on a
-  port other than 1420.
+- **The app says the engine is not running**: press **Start engine** and open
+  **Engine log**. "An engine started elsewhere already runs" means an old one
+  (from `npm run render-companion`) holds port 7311: stop it, or restart it
+  with `-- --allow-origin http://127.0.0.1:<port>` for a dev server on a port
+  other than 1420.
 - **sha256 mismatch**: the file was deleted; run the script again.

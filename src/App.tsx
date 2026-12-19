@@ -15,6 +15,7 @@ import { useEndlessEvolution } from "./state/use-endless-evolution";
 import { useAutoMix, useLiveMix } from "./state/use-live-mix";
 import { usePlayhead } from "./state/use-playhead";
 import { useRenderEngine } from "./state/use-render-engine";
+import { useCompanionControl } from "./state/use-companion-control";
 import { useStudioStore } from "./state/studio-store";
 
 export function App() {
@@ -22,6 +23,7 @@ export function App() {
   const reset = useStudioStore((state) => state.reset);
   const { plan, error } = useComposedPlan(settings);
   const renderEngine = useRenderEngine(localRenderProvider);
+  const companion = useCompanionControl(renderEngine.status?.ready !== true, renderEngine.recheck);
   const { plan: activePlan, status, startedAt } = usePlayerStore();
   const currentBar = usePlayhead(activePlan, status, startedAt);
   useEndlessEvolution(plan, activePlan, status, startedAt);
@@ -62,7 +64,7 @@ export function App() {
         </div>
         <aside className="studio-side">
           <StudioPlayer plan={plan} error={error} currentBar={currentBar} />
-          <RenderEngineStatus engine={renderEngine} />
+          <RenderEngineStatus engine={renderEngine} companion={companion} />
         </aside>
       </div>
       <footer>

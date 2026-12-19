@@ -3,7 +3,8 @@ import react from "@vitejs/plugin-react";
 import { renderCompanion } from "./companion/dev-companion.ts";
 
 export default defineConfig({
-  // renderCompanion: `npm run dev` also starts the local render companion (MELOTHEON_COMPANION=0 skips it).
+  // renderCompanion: the app's "Start engine" button starts the local render companion through the dev server
+  // (MELOTHEON_COMPANION=auto starts it with the server; =0 turns it off).
   plugins: [react(), renderCompanion()],
   clearScreen: false,
   server: {
