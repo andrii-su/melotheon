@@ -53,7 +53,7 @@
 - [x] Per-instrument effects with presets, live control and a master limiter.
 - [x] Effects and mix follow the genre path and mood automatically, with manual overrides.
 - [x] Import model-rendered audio: A/B with the draft, waveform, similarity, export.
-- [ ] Local AI render (ACE-Step 1.5 via audio.cpp on the user's machine), with presets "Close to draft" and "Freer".
+- [x] Local AI render (ACE-Step 1.5 via audio.cpp on the user's machine), with presets "Close to draft" and "Freer". (verified with the mock engine; first real render on the owner's Mac pending)
 - [x] Genre map: draw a path through a map of genres; playback follows it.
 - [x] Genres: hip hop, trap, drill, pop, deathcore, phonk, funk, reggaeton.
 - [ ] Mixer UI (channel strips, transport, timeline), desktop and phone.

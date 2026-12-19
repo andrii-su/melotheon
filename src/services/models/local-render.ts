@@ -161,3 +161,6 @@ export class LocalRenderProvider implements RestyleProvider {
     return result;
   }
 }
+
+/** The app's one client for the companion. */
+export const localRenderProvider = new LocalRenderProvider();

@@ -50,3 +50,13 @@ export async function analysisSamples(buffer: AudioBuffer, maxSeconds: number): 
   source.start();
   return (await context.startRendering()).getChannelData(0);
 }
+
+/** `buffer` resampled to `rate` (returned as is when it already has that rate). */
+export async function toSampleRate(buffer: AudioBuffer, rate: number): Promise<AudioBuffer> {
+  if (buffer.sampleRate === rate) return buffer;
+  const context = new OfflineAudioContext(buffer.numberOfChannels, Math.max(1, Math.round(buffer.duration * rate)), rate);
+  const source = new AudioBufferSourceNode(context, { buffer });
+  source.connect(context.destination);
+  source.start();
+  return context.startRendering();
+}

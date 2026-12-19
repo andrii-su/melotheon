@@ -229,6 +229,18 @@ regains focus the app asks `/health`; the "Local AI render" box shows the
 engine or a one-line install hint, with the action disabled until it is
 ready. The desktop CSP allows `connect-src http://127.0.0.1:7311`.
 
+The render controls sit under track B of the Compare panel
+(`components/AiRender.tsx`): preset, prompt, seed, then progress with ETA
+and Cancel. The recorded draft is resampled to 48 kHz (audio.cpp resamples
+only when built with libsoxr) and sent as WAV; the result becomes track B,
+so A/B, similarity and Download apply to it. The prompt comes from
+`domain/render-prompt.ts`: the genres that fill at least 15% of the bars'
+genre mixes (up to three, heaviest first; a map path can pass through a
+genre between its endpoints, and the prompt names it because the draft plays
+it), mood words from the average valence, arousal and tension, then tempo,
+key and "instrumental". Editing the prompt stops it following the
+composition; "↺ from the draft" restores it.
+
 ## Deferred decisions
 
 - LLM provider, backend hosting, authentication, and request limits.

@@ -8,17 +8,20 @@ import { RenderEngineStatus } from "./components/RenderEngineStatus";
 import { StudioPlayer } from "./components/StudioPlayer";
 import { Timeline } from "./components/Timeline";
 import { player } from "./services/audio/player";
+import { localRenderProvider } from "./services/models/local-render";
 import { usePlayerStore } from "./state/player-store";
 import { useComposedPlan } from "./state/use-composed-plan";
 import { useEndlessEvolution } from "./state/use-endless-evolution";
 import { useAutoMix, useLiveMix } from "./state/use-live-mix";
 import { usePlayhead } from "./state/use-playhead";
+import { useRenderEngine } from "./state/use-render-engine";
 import { useStudioStore } from "./state/studio-store";
 
 export function App() {
   const settings = useStudioStore((state) => state.settings);
   const reset = useStudioStore((state) => state.reset);
   const { plan, error } = useComposedPlan(settings);
+  const renderEngine = useRenderEngine(localRenderProvider);
   const { plan: activePlan, status, startedAt } = usePlayerStore();
   const currentBar = usePlayhead(activePlan, status, startedAt);
   useEndlessEvolution(plan, activePlan, status, startedAt);
@@ -55,11 +58,11 @@ export function App() {
             bar={mixFollows ? currentBar : 0} following={mixFollows} />
           {plan && <Timeline plan={plan} currentBar={timelineBar}
             onSeek={activePlan === plan && status === "playing" ? (bar) => void player.seek(bar) : undefined} />}
-          <RenderCompare plan={plan?.version === 2 ? plan : null} />
+          <RenderCompare plan={plan?.version === 2 ? plan : null} renderEngine={{ provider: localRenderProvider, status: renderEngine.status }} />
         </div>
         <aside className="studio-side">
           <StudioPlayer plan={plan} error={error} currentBar={currentBar} />
-          <RenderEngineStatus />
+          <RenderEngineStatus engine={renderEngine} />
         </aside>
       </div>
       <footer>
