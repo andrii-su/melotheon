@@ -73,6 +73,14 @@ input[type="range"] { width: 100%; margin: 20px 0 12px; accent-color: #b1a0ff; c
 .render-engine { margin-top: 14px; padding: 16px 20px; border: 1px solid #3a3450; border-radius: 16px; background: #17151f; }
 .render-engine-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .render-engine h3 { margin: 0; font-size: 0.95rem; }
+.ai-render { margin-top: 16px; padding-top: 14px; border-top: 1px solid #2c2a3a; display: grid; gap: 10px; }
+.ai-render h4 { margin: 0; font-size: 0.9rem; }
+.ai-render-prompt { display: grid; gap: 6px; font-size: 12px; color: #a59fbd; }
+.ai-render-prompt textarea { font: inherit; font-size: 13px; color: #e9e6f5; background: #12111a; border: 1px solid #3a3450; border-radius: 8px; padding: 8px 10px; resize: vertical; }
+.ai-render-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ai-render-seed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a59fbd; }
+.ai-render-seed input { width: 7.5em; font: inherit; color: #e9e6f5; background: #12111a; border: 1px solid #3a3450; border-radius: 8px; padding: 6px 8px; }
+.ai-render progress { flex: 1 1 120px; accent-color: #b1a0ff; }
 .render-engine-hint { margin: 8px 0 0; color: #a59fbd; font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere; }
 .panel h2 { margin-bottom: 18px; }
 textarea, select, .seed-row input { font: inherit; font-size: 14px; color: #edeef4; background: #151822; border: 1px solid #404555; border-radius: 10px; padding: 12px 14px; }

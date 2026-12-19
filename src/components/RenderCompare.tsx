@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import type { MusicPlanV2 } from "../domain/music-plan";
+import type { RestyleProvider, RestyleStatus } from "../services/models/model-provider";
+import { AiRender } from "./AiRender";
 import { parseRenderInfo, type RenderInfo } from "../domain/render-info";
 import { AbPlayer, type AbSide } from "../services/audio/ab-player";
 import { analysisSamples, bufferChannels, decodeAudioFile, isAudioFile, recordedToBuffer } from "../services/audio/audio-files";
@@ -16,6 +18,8 @@ import { useStudioStore } from "../state/studio-store";
 interface RenderCompareProps {
   /** The composed plan; "Record draft" plays and records one pass of it. */
   plan: MusicPlanV2 | null;
+  /** The local render engine, for the AI render controls under track B. */
+  renderEngine: { provider: RestyleProvider; status: RestyleStatus | undefined };
 }
 
 /** Seconds of each track the similarity measures, to keep it quick on long tracks. */
@@ -93,7 +97,7 @@ function InfoList({ info }: { info: RenderInfo }) {
  * import the render with its settings, switch between them with A/B at the
  * same position, and see how closely the render follows the draft.
  */
-export function RenderCompare({ plan }: RenderCompareProps) {
+export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
   const { draft, render, similarity, setDraft, setRender, setRenderInfo, setSimilarity } = useCompareStore();
   const endless = useStudioStore((state) => state.endless);
   const [recording, setRecording] = useState<{ progress: number; abort: AbortController } | null>(null);
@@ -248,7 +252,7 @@ export function RenderCompare({ plan }: RenderCompareProps) {
       <p className="eyebrow">07 / Compare</p>
       <h2 id="compare-title">Draft and render</h2>
       <p className="control-hint">
-        Record the draft, then import what a model rendered from it (WAV, MP3 or FLAC, with its .json settings if you have them).
+        Record the draft, then render it with the local AI engine or import what a model rendered from it (WAV, MP3 or FLAC, with its .json settings if you have them).
         A/B switches between them at the same moment.
       </p>
       <div className="compare-tracks">
@@ -304,6 +308,7 @@ export function RenderCompare({ plan }: RenderCompareProps) {
               }} />
             {render && <button type="button" className="chip-button" onClick={() => download(render.file, render.file.name)}>Download</button>}
           </div>
+          <AiRender plan={plan} provider={renderEngine.provider} status={renderEngine.status} busy={Boolean(recording)} />
         </article>
       </div>
       {message && <p className="selection-error" role="alert">{message}</p>}

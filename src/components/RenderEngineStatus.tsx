@@ -1,22 +1,22 @@
-import { LocalRenderProvider } from "../services/models/local-render";
-import { useRenderEngine } from "../state/use-render-engine";
+import type { RenderEngineState } from "../state/use-render-engine";
 
-const provider = new LocalRenderProvider();
+interface RenderEngineStatusProps {
+  readonly engine: RenderEngineState & { recheck: () => void };
+}
 
 /**
- * The AI-render entry point: whether the local render engine (the companion
- * on this machine) is available, and how to install it when it is not.
- * The render action itself lands in the Compare panel.
+ * Whether the local render engine (the companion on this machine) is
+ * available, and how to install it when it is not. "AI render" leads to the
+ * render controls in the Compare panel.
  */
-export function RenderEngineStatus() {
-  const { checking, status, recheck } = useRenderEngine(provider);
+export function RenderEngineStatus({ engine: { checking, status, recheck } }: RenderEngineStatusProps) {
   const ready = status?.ready === true;
   return (
     <section className="render-engine" aria-labelledby="render-engine-title">
       <div className="render-engine-row">
         <h3 id="render-engine-title">Local AI render</h3>
-        {/* Disabled until the render action lands with the Compare panel's progress and A/B. */}
-        <button type="button" disabled title={ready ? "Rendering from the app arrives in the next update" : "Install and start the local render engine first"}>
+        <button type="button" disabled={!ready} title={ready ? undefined : "Install and start the local render engine first"}
+          onClick={() => document.getElementById("ai-render-title")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
           AI render
         </button>
       </div>

@@ -16,7 +16,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Audio-to-audio spike | done; #41 closed unmerged (report stays on branch `spike/a2a`, `spikes/a2a/README.md`) |
 | Auto effects and mix | merged (#43): effects, levels and master follow the genre path and mood per bar; manual overrides with "back to auto" |
 | Import rendered audio (A/B, export) | #44 (`feat/render-compare`): record and download the draft, import WAV/MP3/FLAC (+ .json settings), A/B, waveforms, similarity |
-| Local AI render (ACE-Step via audio.cpp) | 1. #45 `feat/local-render`: companion + adapter, startup detection, disabled control with install hint · 2. #46 `feat/render-setup`: Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. `feat/render-ui` (local branch until #44 and #45 merge): AI render action, presets, progress/ETA/cancel, prompt from genre and mood |
+| Local AI render (ACE-Step via audio.cpp) | 1. #45 `feat/local-render`: companion + adapter, startup detection, disabled control with install hint · 2. #46 `feat/render-setup`: Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. `feat/render-ui` (pushed, no PR until #44 and #45 merge; it contains both): AI render action under track B, presets, prompt from genre path and mood (editable), seed, progress/ETA/cancel; verified with the mock engine |
 
 ### Rules from the owner (2026-12-19)
 

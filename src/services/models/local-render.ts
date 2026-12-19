@@ -158,3 +158,6 @@ export class LocalRenderProvider implements RestyleProvider {
     return { audio: await audio.blob(), info: info.ok ? await info.json() : null };
   }
 }
+
+/** The app's one client for the companion. */
+export const localRenderProvider = new LocalRenderProvider();
