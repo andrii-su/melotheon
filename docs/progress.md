@@ -39,9 +39,11 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 
 ### Merge next (lowest risk first)
 
-1. `feat/render-compare` once its PR is open: a new, self-contained panel.
-   The only change to existing code is `limiter.ts` keeping a reference to
-   its output node. Nothing depends on it yet; the AI-render UI will.
+1. `feat/render-compare`: a new, self-contained panel. Changes to existing
+   code are small: `limiter.ts` keeps a reference to its output node,
+   `PlayerController.prepare()` is added, and the desktop window sets
+   `dragDropEnabled: false` so file drops reach the page. Nothing depends on
+   it yet; the AI-render UI will.
 
 Lesson (2026-12-18): #38 and #40 were each green but broke `main` together
 (the genre map's family table had to name every style). When two open PRs
