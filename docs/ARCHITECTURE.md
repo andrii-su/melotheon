@@ -207,6 +207,12 @@ Rendering a draft with ACE-Step 1.5 runs on the user's own machine, never in
 the browser, a server or CI. A small Node process, the render companion
 (`companion/`, `npm run render-companion`), wraps audio.cpp:
 
+- `dev-companion.ts`: a Vite plugin that starts the companion as a child of
+  `npm run dev`, allowing the dev server's actual origin. The child gets
+  `--exit-with-stdin`, so it stops even if the dev server is killed; a
+  companion already on the port (exit code 2) is left in charge.
+  `MELOTHEON_COMPANION=0` turns it off.
+
 - `render-server.ts`: HTTP on `127.0.0.1:7311` only. It answers only listed
   origins (the dev server and the Tauri app; `--allow-origin` adds more) and
   requests carrying `X-Melotheon: 1` and addressed to `127.0.0.1` or

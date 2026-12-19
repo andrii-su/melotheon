@@ -4,9 +4,12 @@ import type { RestyleProvider, RestyleStatus } from "../services/models/model-pr
 /** What the app knows about the local render engine. */
 export type RenderEngineState = { readonly checking: true; readonly status?: RestyleStatus } | { readonly checking: false; readonly status: RestyleStatus };
 
+/** How often to look again while the engine is not ready (it may be starting, or set up in a terminal). */
+export const RECHECK_MS = 5000;
+
 /**
  * Ask `provider` whether it can render: at startup, when the window regains
- * focus (the user may have just started the companion in a terminal), and
+ * focus, every few seconds while it is not ready and the page is visible, and
  * when `recheck` is called.
  */
 export function useRenderEngine(provider: Pick<RestyleProvider, "status">): RenderEngineState & { recheck: () => void } {
@@ -26,6 +29,13 @@ export function useRenderEngine(provider: Pick<RestyleProvider, "status">): Rend
       },
     );
   }, [provider]);
+
+  const ready = state.status?.ready === true;
+  useEffect(() => {
+    if (ready || state.checking) return;
+    const timer = setTimeout(() => { if (document.visibilityState === "visible") recheck(); }, RECHECK_MS);
+    return () => clearTimeout(timer);
+  }, [ready, state, recheck]);
 
   useEffect(() => {
     recheck();

@@ -1,8 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { renderCompanion } from "./companion/dev-companion.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  // renderCompanion: `npm run dev` also starts the local render companion (MELOTHEON_COMPANION=0 skips it).
+  plugins: [react(), renderCompanion()],
   clearScreen: false,
   server: {
     host: "127.0.0.1",

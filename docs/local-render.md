@@ -40,16 +40,20 @@ downloaded again. `MELOTHEON_SKIP_CHECK=1` skips the test render.
 
 ## Every time
 
-Start the companion in a terminal and leave it running:
-
 ```sh
-npm run render-companion
+npm run dev
 ```
 
-It prints the engine and model, or what is missing. Then open Melotheon
-(`npm run dev` or the desktop app). The **Local AI render** box in the
-sidebar shows "Local engine ready" when it finds the companion; it checks
-again whenever the window regains focus.
+This starts the app and the render companion together; the companion's lines
+start with `[companion]` and say which engine and model it found, or what
+is missing. Open http://127.0.0.1:1420. The **Local AI render** box in the
+sidebar shows "Local engine ready" when it finds the companion; while it is
+not ready it checks again every 5 seconds and when the window regains focus.
+
+For the desktop app, or to run the companion on its own, use
+`npm run render-companion` in a terminal (`MELOTHEON_COMPANION=0 npm run dev`
+then skips the built-in one). Node.js 22.18 or newer is needed: older
+versions cannot run the companion's TypeScript, and `npm run dev` says so.
 
 ## Presets
 
@@ -101,7 +105,9 @@ Apache-2.0. Commercial use is allowed.
 - **"No render engine configured"**: run `scripts/setup-render-mac.sh`.
 - **"The model weights … are missing"**: the cache moved or was cleared;
   run the script again.
-- **The app says the engine is not running**: start
-  `npm run render-companion`. With a dev server on another port, add
-  `-- --allow-origin http://127.0.0.1:<port>`.
+- **The app says the engine is not running**: look for `[companion]` lines
+  in the `npm run dev` output. "another companion already runs" means an old
+  one (from `npm run render-companion`) holds port 7311: stop it, or restart
+  it with `-- --allow-origin http://127.0.0.1:<port>` for a dev server on a
+  port other than 1420.
 - **sha256 mismatch**: the file was deleted; run the script again.

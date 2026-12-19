@@ -13,7 +13,10 @@ import {
 export const COMPANION_URL = "http://127.0.0.1:7311";
 
 /** Shown when the companion does not answer. */
-export const NOT_RUNNING_HINT = "AI render needs the local render engine: run npm run render-companion (first time: scripts/setup-render-mac.sh, see docs/local-render.md).";
+export const NOT_RUNNING_HINT = "The local render engine is not running. npm run dev starts it with the app (or run npm run render-companion); first time: scripts/setup-render-mac.sh, see docs/local-render.md.";
+
+/** How long a health check may take; a companion that does not answer in time counts as not running. */
+export const HEALTH_TIMEOUT_MS = 4000;
 
 /** ACE-Step 1.5 turbo, 8-bit, through audio.cpp: the owner's choice of 2026-12-19. */
 export const aceStepModel: ModelInfo = {
@@ -57,10 +60,12 @@ export class LocalRenderProvider implements RestyleProvider {
   readonly info = aceStepModel;
   private readonly baseUrl: string;
   private readonly pollMs: number;
+  private readonly healthTimeoutMs: number;
 
-  constructor(baseUrl = COMPANION_URL, pollMs = 1000) {
+  constructor(baseUrl = COMPANION_URL, pollMs = 1000, healthTimeoutMs = HEALTH_TIMEOUT_MS) {
     this.baseUrl = baseUrl;
     this.pollMs = pollMs;
+    this.healthTimeoutMs = healthTimeoutMs;
   }
 
   private request(path: string, init: RequestInit = {}): Promise<Response> {
@@ -101,12 +106,20 @@ export class LocalRenderProvider implements RestyleProvider {
   }
 
   async status(signal?: AbortSignal): Promise<RestyleStatus> {
+    // Not AbortSignal.timeout/any: the desktop shell's WebKit may predate them (build target Safari 15).
+    const limit = new AbortController();
+    const stop = () => limit.abort();
+    const timer = setTimeout(stop, this.healthTimeoutMs);
+    signal?.addEventListener("abort", stop, { once: true });
     let response: Response;
     try {
-      response = await this.request("/health", { signal });
+      response = await this.request("/health", { signal: limit.signal });
     } catch (error) {
       if (signal?.aborted) throw error;
       return { ready: false, hint: NOT_RUNNING_HINT, presets: {} };
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
     }
     if (!response.ok) return { ready: false, hint: await LocalRenderProvider.failure(response), presets: {} };
     const parsed = HealthSchema.safeParse(await response.json());
