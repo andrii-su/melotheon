@@ -43,6 +43,20 @@ again to resume, and send the output if it fails twice.
 than 16 GB of memory q8_0 still works but may swap; close other apps before
 rendering.
 
+**Choose the model in the app.** With the companion running, open *Model and
+memory* under *Local AI render*. It shows this machine's memory, a memory
+budget (three quarters of memory is suggested) and each weights file with
+the memory it needs while rendering, its speed and its download size; the
+suggestion is the largest file that fits the budget. **Save** stores the
+choice in `~/.melotheon/render-choice.json`. If those weights are already
+downloaded the engine switches to them at once; otherwise the app shows the
+setup command that downloads them (`scripts/setup-render-mac.sh --model
+bf16`). Without `--model`, the setup script uses the saved choice. Memory
+and speed are estimates (q8_0 used 11–14 GB on CPU in the spike; bf16 adds
+its larger weights); the first render measures the real speed.
+
+![Model and memory settings](screenshots/render-model-settings.png)
+
 Files go to `~/Library/Caches/melotheon` (set `MELOTHEON_CACHE` to use
 another disk). Running the script again is safe: verified files are
 remembered (`*.verified`) and not hashed or downloaded again.

@@ -9,6 +9,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { audioCppEngine, mockEngine } from "./engines.ts";
+import { fileModelSettings, memoryModelSettings } from "./render-choice.ts";
 import { createRenderServer, defaultOrigins } from "./render-server.ts";
 
 /** The port the app looks for the companion on. */
@@ -25,8 +26,11 @@ const { values } = parseArgs({
 
 const configPath = values.config ?? process.env.MELOTHEON_RENDER_CONFIG ?? join(homedir(), ".melotheon", "render-engine.json");
 const engine = values.mock ? mockEngine() : audioCppEngine(configPath);
+// Where the setup script downloads weights when no engine is configured yet (its MELOTHEON_CACHE default).
+const cacheDir = process.env.MELOTHEON_CACHE ?? join(homedir(), "Library", "Caches", "melotheon");
+const modelSettings = values.mock ? memoryModelSettings() : fileModelSettings(configPath, cacheDir);
 const workDir = await mkdtemp(join(tmpdir(), "melotheon-render-"));
-const server = createRenderServer({ engine, workDir, allowedOrigins: [...defaultOrigins, ...values["allow-origin"]] });
+const server = createRenderServer({ engine, workDir, allowedOrigins: [...defaultOrigins, ...values["allow-origin"]], modelSettings });
 
 const port = Number(values.port);
 server.listen(port, "127.0.0.1", async () => {

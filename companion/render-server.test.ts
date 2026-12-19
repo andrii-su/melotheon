@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { audioCppEngine, mockEngine, type Engine } from "./engines.ts";
 import { request as httpRequest } from "node:http";
+import { memoryModelSettings, type ModelSettings } from "./render-choice.ts";
 import { createRenderServer, type RenderServer } from "./render-server.ts";
 
 const APP = "http://127.0.0.1:1420";
@@ -17,8 +18,8 @@ let close: () => Promise<void>;
 let base: string;
 let server: RenderServer;
 
-async function serve(engine: Engine): Promise<void> {
-  server = createRenderServer({ engine, workDir });
+async function serve(engine: Engine, modelSettings?: ModelSettings): Promise<void> {
+  server = createRenderServer({ engine, workDir, modelSettings });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   close = () => new Promise((resolve) => server.close(() => resolve()));
@@ -58,6 +59,25 @@ afterEach(async () => {
 });
 
 describe("render companion", () => {
+  it("reports and saves the weights choice, and rejects an invalid one", async () => {
+    await serve(mockEngine(), memoryModelSettings(36));
+    expect(await (await call("/models")).json() as unknown).toMatchObject({ memoryGb: 36, saved: false, choice: { model: "bf16", memoryBudgetGb: 27 } });
+    const put = (body: string) => call("/models/choice", { method: "PUT", body, headers: { "content-type": "application/json" } });
+    const saved = await put(JSON.stringify({ model: "q8_0", memoryBudgetGb: 20 }));
+    expect(saved.status).toBe(200);
+    expect(await saved.json() as unknown).toMatchObject({ saved: true, choice: { model: "q8_0", memoryBudgetGb: 20 } });
+    expect((await put(JSON.stringify({ model: "q2", memoryBudgetGb: 20 }))).status).toBe(400);
+    expect((await put("not json")).status).toBe(400);
+    expect((await put(JSON.stringify({ model: "q8_0", memoryBudgetGb: 20, pad: "x".repeat(5000) }))).status).toBe(413);
+    const preflight = await call("/models/choice", { method: "OPTIONS" });
+    expect(preflight.headers.get("access-control-allow-methods")).toContain("PUT");
+  });
+
+  it("answers 404 for /models without settings", async () => {
+    await serve(mockEngine());
+    expect((await call("/models")).status).toBe(404);
+  });
+
   it("renders a draft and serves the audio and its settings", async () => {
     await serve(mockEngine(50));
     const health: unknown = await (await call("/health")).json();

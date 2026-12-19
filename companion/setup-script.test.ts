@@ -122,6 +122,16 @@ describe("setup-render-mac.sh", { timeout: 90_000 }, () => {
     await expect(stat(env.MELOTHEON_RENDER_CONFIG!)).rejects.toThrow();
   });
 
+  it("downloads the weights chosen in the app when no --model is given", async () => {
+    await mkdir(join(dir, "config"), { recursive: true });
+    await writeFile(join(dir, "config", "render-choice.json"), JSON.stringify({ model: "bf16", memoryBudgetGb: 27 }, null, 2));
+    const result = await setup("--dry-run");
+    // The test manifest has only q8_0, so choosing bf16 must reach the manifest lookup.
+    expect(result.output).toContain("weights bf16 (chosen in the app; override with --model)");
+    expect(result.output).toContain("unknown model bf16");
+    expect((await setup("--dry-run", "--model", "q8_0")).code).toBe(0);
+  });
+
   it("rejects an unknown model", async () => {
     const result = await setup("--model", "q2", "--dry-run");
     expect(result.code).toBe(1);
