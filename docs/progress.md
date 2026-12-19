@@ -15,8 +15,9 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Genre map | merged (#40; spec `docs/superpowers/specs/2026-12-18-genre-map-design.md`): owner decision, replaces the style sliders (and the earlier genre-chips idea); families for #38's genres added afterwards |
 | Audio-to-audio spike | done; #41 closed unmerged (report stays on branch `spike/a2a`, `spikes/a2a/README.md`) |
 | Auto effects and mix | merged (#43): effects, levels and master follow the genre path and mood per bar; manual overrides with "back to auto" |
-| Import rendered audio (A/B, export) | #44 (`feat/render-compare`): record and download the draft, import WAV/MP3/FLAC (+ .json settings), A/B, waveforms, similarity |
-| Local AI render (ACE-Step via audio.cpp) | 1. #45 `feat/local-render`: companion + adapter, startup detection, disabled control with install hint · 2. #46 `feat/render-setup`: Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. `feat/render-ui` (pushed, no PR until #44 and #45 merge; it contains both): AI render action under track B, presets, prompt from genre path and mood (editable), seed, progress/ETA/cancel; verified with the mock engine |
+| Import rendered audio (A/B, export) | merged (#44): record and download the draft, import WAV/MP3/FLAC (+ .json settings), A/B, waveforms, similarity |
+| Local AI render (ACE-Step via audio.cpp) | 1. merged (#45): companion + adapter, startup detection, install hint · 2. merged (#46): Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. RENDERUI `feat/render-ui`: AI render action under track B, presets, prompt from genre path and mood (editable), seed, progress/ETA/cancel; verified with the mock engine |
+| Launch check of `main` (2026-12-19) | passes; found every Play waiting 10 s (a `gm_vibraphone` soundfont zone never decodes in headless Chromium 160): #47 skips a failed sound for the rest of the session |
 
 ### Rules from the owner (2026-12-19)
 
@@ -39,18 +40,11 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 
 ### Merge next (lowest risk first)
 
-1. #44 `feat/render-compare`: a new, self-contained panel. Changes to existing
-   code are small: `limiter.ts` keeps a reference to its output node,
-   `PlayerController.prepare()` is added, and the desktop window sets
-   `dragDropEnabled: false` so file drops reach the page. Nothing depends on
-   it yet; the AI-render UI will.
-2. #45 `feat/local-render`: new `companion/` folder and a status box in the
-   sidebar; independent of #44, either order works (both touch
-   `docs/progress.md`, `App.tsx` imports and `styles.css`; I merge `main`
-   into the later one). Its install hint names `scripts/setup-render-mac.sh`
-   and `docs/local-render.md`, which arrive with #46.
-3. #46 `feat/render-setup` (after #45; its PR shows #45's commits until
-   then): the Mac script, `companion/check.ts` and the docs. No app code.
+1. #47 `fix/remember-failed-sounds`: one file in the audio loader plus a
+   test; independent of everything else.
+2. RENDERUI `feat/render-ui`: the AI render controls in the Compare panel; app code
+   only (`AiRender.tsx`, `render-prompt.ts`, small changes to
+   `RenderCompare.tsx`, the compare store and the sidebar box).
 
 Lesson (2026-12-18): #38 and #40 were each green but broke `main` together
 (the genre map's family table had to name every style). When two open PRs
