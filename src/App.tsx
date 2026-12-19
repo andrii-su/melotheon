@@ -3,6 +3,7 @@ import { EffectsControls } from "./components/EffectsControls";
 import { EmotionSpectrum } from "./components/EmotionSpectrum";
 import { GenreMap } from "./components/GenreMap";
 import { PromptPanel } from "./components/PromptPanel";
+import { RenderCompare } from "./components/RenderCompare";
 import { StudioPlayer } from "./components/StudioPlayer";
 import { Timeline } from "./components/Timeline";
 import { player } from "./services/audio/player";
@@ -53,6 +54,7 @@ export function App() {
             bar={mixFollows ? currentBar : 0} following={mixFollows} />
           {plan && <Timeline plan={plan} currentBar={timelineBar}
             onSeek={activePlan === plan && status === "playing" ? (bar) => void player.seek(bar) : undefined} />}
+          <RenderCompare plan={plan?.version === 2 ? plan : null} />
         </div>
         <aside className="studio-side">
           <StudioPlayer plan={plan} error={error} currentBar={currentBar} />

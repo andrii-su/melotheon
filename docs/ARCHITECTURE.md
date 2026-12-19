@@ -161,6 +161,35 @@ IndexedDB databases are origin-specific. Browser presets will not automatically
 appear in the desktop WebView. Synchronization and import/export are separate
 future capabilities.
 
+## Comparing a render with its draft
+
+The "Draft and render" panel (`components/RenderCompare.tsx`) works before
+any render engine exists:
+
+- **Draft (A):** "Record draft" plays the composed plan once from bar 1 and
+  records the master output (after the limiter) in real time, through an
+  AudioWorklet (`services/audio/draft-recorder.ts`; a ScriptProcessor dropped
+  buffers in the spike). Up to 1 s of the scheduler's lead-in silence is
+  trimmed. Endless mode must be off, or the next chapter would leak into the
+  recording. "Download WAV" encodes 16-bit PCM (`wav.ts`).
+- **Render (B):** drop or choose a WAV, MP3 or FLAC, optionally with a
+  sidecar JSON of the same name (`domain/render-info.ts`: model, preset,
+  prompt, seed, settings, similarity, draft). The local render engine will
+  write that sidecar. Unknown fields are ignored. Files are decoded at
+  48 kHz.
+- **A/B** (`ab-player.ts`): its own AudioContext plays both tracks from the
+  same start time; switching only moves gain (15 ms fade), so the position is
+  kept. Starting A/B stops the live draft.
+- **Similarity** (`similarity.ts`): ports the spike's measures, on up to
+  the first 2 minutes at 48 kHz:
+  - rhythm: onset correlation within ±100 ms;
+  - harmony: per-frame chroma cosine;
+  - key: whole-clip chroma cosine;
+  - beat: autocorrelation at the draft's tempo.
+
+  One deliberate difference: harmony skips frames silent in both tracks. When
+  no measurement exists yet, the sidecar's reported numbers are shown.
+
 ## Deferred decisions
 
 - LLM provider, backend hosting, authentication, and request limits.
