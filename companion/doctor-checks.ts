@@ -177,7 +177,11 @@ function explainFailure(binary: string, outcome: RunOutcome, platform: string): 
   if (outcome.timedOut) return { detail: `${binary} did not answer within the time limit.` };
   if (outcome.signal === "SIGKILL" && platform === "darwin") {
     // macOS kills binaries it refuses to run (quarantine or a broken signature) with SIGKILL.
-    return { detail: `macOS stopped ${binary} (quarantined or unsigned).`, fix: `xattr -dr com.apple.quarantine ${shellQuote(dirname(binary))}` };
+    // The setup script already clears quarantine, so re-signing (ad hoc) is the likelier cure; both are harmless.
+    return {
+      detail: `macOS stopped ${binary} (quarantined, or its signature is not accepted).`,
+      fix: `xattr -dr com.apple.quarantine ${shellQuote(dirname(binary))} && codesign --force --sign - ${shellQuote(binary)}`,
+    };
   }
   if (/library not loaded|dyld/i.test(outcome.output)) return { detail: `${binary} misses a system library: ${firstLine(outcome.output)}`, fix: SETUP_COMMAND };
   return { detail: `${binary} exited with ${outcome.code ?? outcome.signal}${outcome.output ? `: ${firstLine(outcome.output)}` : ""}` };
