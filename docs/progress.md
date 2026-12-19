@@ -19,6 +19,58 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Local AI render (ACE-Step via audio.cpp) | 1. merged (#45): companion + adapter, startup detection, install hint · 2. merged (#46): Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. #48 `feat/render-ui`: AI render action under track B, presets, prompt from genre path and mood (editable), seed, progress/ETA/cancel; verified with the mock engine |
 | Launch check of `main` (2026-12-19) | passes; found every Play waiting 10 s (a `gm_vibraphone` soundfont zone never decodes in headless Chromium 160): #47 skips a failed sound for the rest of the session |
 
+### AI render usable on the owner's Mac (night of 2026-12-19)
+
+Owner report: on a MacBook Pro M3 Pro "couldn't run a2a in the UI — there
+is no way to do it". The pod cannot run a Mac, so the path is made
+self-diagnosing and tested on Linux with shims and a fake engine.
+
+Silent failures found in the review of clone → `npm ci` → setup → companion
+→ `npm run dev` → box → Compare, and the fix for each:
+
+| Failure | Fix |
+|---------|-----|
+| Companion needed a second terminal; easy to miss | #50: **Start engine** button (status, error, log, Stop) via the dev server; `make dev` starts it with the app (owner: no auto-start on plain `npm run dev`) |
+| Box re-checked only on window focus | #50: every 5 s while not ready; 4 s health timeout |
+| Node 22.12–22.17 allowed by `engines` but cannot run `.ts` | #50/#51: engines ^22.18; `require-node.mjs` says so |
+| Old companion on 7311 → stack trace | #50: clear message, exit code 2 |
+| Health said "ready" for a binary macOS kills, a wrong-CPU build or a truncated model | #51: health runs `--version` and checks sizes; fix commands |
+| UI hint generic | #51: failed check + copyable fix + `npm run render-doctor` |
+| Setup re-hashed 6 GB every run; a complete `.part` was re-requested; unpack not atomic; errors without a step | setup-script PR: `.verified` stamps, size check, atomic unpack, `FAILED at step N/6`, `--dry-run` |
+| First Play waited 10 s on a soundfont zone that never decodes | #49: 3.5 s per piece after the file arrives |
+
+Verified against upstream on 2026-12-19: the audio.cpp `v0.9.8-mr3-acemusic`
+macOS arm64 asset name, size and sha256 match (GitHub API); the binary is a
+single Mach-O (minOS 13.3, signed, Metal library embedded, `--version` and
+`--list-devices`). The HF repo `audio-cpp/audio.cpp-gguf` publishes ACE-Step
+1.5 turbo only as q8_0 (6.2 GB) and bf16 (10 GB): **no q4/q5**, so q8_0 is
+the default on every Mac; `--model bf16` is opt-in, and the doctor warns
+below 16 GB (q8) or 32 GB (bf16) of memory.
+
+Owner answers (2026-12-19) and where they landed:
+
+- Q2 one-command start: #50 (Start engine) and the Makefile branch
+  (`make setup|dev|doctor`, CI runs `make -n`).
+- Q3 model and memory in settings: branch `feat/render-model-choice`
+  (companion `GET /models`, `PUT /models/choice`; suggestion = largest
+  weights within 3/4 of memory; setup uses the saved choice). Memory/speed are
+  estimates: q8_0 13 GB, bf16 17 GB and ~1.5× slower.
+- Q4 soundfont cap: merged (#49). Q5 tempo along the genre path: #53; new
+  riff per Play with "Keep this riff": merged (#52); genre sound (per-genre
+  effects and master drive): #54.
+
+Not verified: anything on a real Mac (Metal render, the `--list-devices`
+output format, Gatekeeper). Owner checklist: `docs/try-ai-render.md` (on `feat/makefile`, queued).
+Upstream issue draft for the soundfont hang:
+`docs/upstream/strudel-soundfonts-decode-hang.md` (merged with #49; not filed).
+
+**Blocked (2026-12-19 night):** everything left depends on #51 merging. The
+setup script, model choice and Makefile branches build on its
+`render-assets.ts` and doctor, and PRs are never stacked. Nothing is open for
+the owner to answer; the queue below opens one PR at a time as #51 (then
+each predecessor) merges. A trial merge of #50 and #51 conflicts only in
+`local-render.ts`, `RenderEngineStatus.tsx` and `ARCHITECTURE.md`.
+
 ### Rules from the owner (2026-12-19)
 
 - **PR cap:** at most 5 of my open PRs per repo at a time (Dependabot PRs
@@ -40,11 +92,15 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 
 ### Merge next (lowest risk first)
 
-1. #47 `fix/remember-failed-sounds`: one file in the audio loader plus a
-   test; independent of everything else.
-2. #48 `feat/render-ui`: the AI render controls in the Compare panel; app code
-   only (`AiRender.tsx`, `render-prompt.ts`, small changes to
-   `RenderCompare.tsx`, the compare store and the sidebar box).
+1. #54 genre sound and #53 tempo: engine and audio code, independent of the
+   render PRs and of each other except both touch docs.
+2. #51 render-doctor, then #50 Start engine (they overlap in
+   `local-render.ts`, `main.ts`, `package.json`; whichever merges second
+   gets rebased, and the Node 22.18 check is unified then).
+3. Then, one at a time from fresh `main` (local branches until then):
+   setup script (`feat/setup-script`), model choice
+   (`feat/render-model-choice`), Makefile + this checklist
+   (`feat/makefile`).
 
 Lesson (2026-12-18): #38 and #40 were each green but broke `main` together
 (the genre map's family table had to name every style). When two open PRs
