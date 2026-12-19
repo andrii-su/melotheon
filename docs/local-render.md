@@ -1,0 +1,107 @@
+# Local AI render
+
+Melotheon can re-render a draft with **ACE-Step 1.5** (turbo, 8-bit) so it
+sounds like a produced track while keeping the draft's rhythm and harmony.
+Rendering runs **on your own computer**, through
+[audio.cpp](https://github.com/0xShug0/audio.cpp); nothing is uploaded.
+
+Supported: Apple Silicon Macs (Metal). Intel Macs and Linux work on the CPU
+but are slow (about 10 s of rendering per second of audio). Windows is
+best-effort (see "Other systems").
+
+## Mac setup (once)
+
+Needs Node.js 22.18 or newer and about 8 GB of free disk.
+
+```sh
+npm ci
+scripts/setup-render-mac.sh
+```
+
+The script:
+
+1. downloads the audio.cpp `v0.9.8-mr3-acemusic` build for your Mac (Metal on
+   Apple Silicon) and checks its sha256;
+2. downloads the ACE-Step 1.5 turbo q8 weights (6.2 GB) once and checks their
+   sha256; an interrupted download resumes when you run it again;
+3. writes `~/.melotheon/render-engine.json`;
+4. renders a 10-second test draft and prints how long it took. The measured
+   speed is saved, so the app's first time estimate is close. The test
+   files stay in `~/Library/Caches/melotheon/check/` for listening.
+
+Files go to `~/Library/Caches/melotheon` (set `MELOTHEON_CACHE` to use
+another disk). Running the script again is safe: verified files are not
+downloaded again. `MELOTHEON_SKIP_CHECK=1` skips the test render.
+
+> This script has not been run on a Mac yet (it was written in a Linux
+> sandbox, checked with shellcheck, and its test render was exercised with a
+> stand-in engine). If a step fails, the message says which one; please
+> report it with the output.
+
+## Every time
+
+Start the companion in a terminal and leave it running:
+
+```sh
+npm run render-companion
+```
+
+It prints the engine and model, or what is missing. Then open Melotheon
+(`npm run dev` or the desktop app). The **Local AI render** box in the
+sidebar shows "Local engine ready" when it finds the companion; it checks
+again whenever the window regains focus.
+
+## Presets
+
+| Preset | Setting | Keeps |
+|--------|---------|-------|
+| Close to draft | `cover_noise_strength` 0.5 | rhythm (0.94–0.96) and harmony (0.99) of the draft |
+| Freer | `audio_cover_strength` 0.6 | less of the draft, more of the model's own ideas |
+
+Both use the `cover-nofsq` route. The numbers come from the audio-to-audio
+spike (`spikes/a2a/README.md` on branch `spike/a2a`).
+
+## Other systems
+
+The companion only needs an audio.cpp binary and the weights. Write
+`~/.melotheon/render-engine.json` by hand:
+
+```json
+{
+  "binary": "/path/to/audiocpp_cli",
+  "model": "/path/to/ace-step-1.5-turbo-q8_0.gguf",
+  "backend": "cpu",
+  "threads": 8
+}
+```
+
+`backend` is `metal`, `cpu`, `vulkan` or `cuda`, matching the build you
+downloaded from the
+[audio.cpp releases](https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic)
+(on Linux x64 use the `cpu-portable` build). The weights are at
+[audio-cpp/audio.cpp-gguf](https://huggingface.co/audio-cpp/audio.cpp-gguf/blob/6cfb9fb92f11caa4c99665eff95f9ed44daad818/ACE-Step1.5-GGUF/turbo/ace-step-1.5-turbo-q8_0.gguf)
+(sha256 `1f0015f81c10a1182531e6207c7aeaa060b8cad3470a2f88daa3cb74ed636e63`).
+Then check it with `node companion/check.ts`.
+
+On the CPU, rendering takes about 10 s per second of audio and 11–14 GB of
+RAM (measured on a CI runner).
+
+## How it works
+
+`npm run render-companion` starts a small server on `127.0.0.1:7311` that
+only Melotheon can use. It runs one render at a time and deletes the files
+when it exits. Details: "Local AI render (companion)" in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+Licences: ACE-Step 1.5 is MIT; audio.cpp and the Qwen3 text encoder are
+Apache-2.0. Commercial use is allowed.
+
+## Troubleshooting
+
+- **"No render engine configured"**: run `scripts/setup-render-mac.sh`.
+- **"The model weights … are missing"**: the cache moved or was cleared;
+  run the script again.
+- **The app says the engine is not running**: start
+  `npm run render-companion`. With a dev server on another port, add
+  `-- --allow-origin http://127.0.0.1:<port>`.
+- **sha256 mismatch**: the file was deleted; run the script again.

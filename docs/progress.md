@@ -44,6 +44,9 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
   install hint names `scripts/setup-render-mac.sh` and
   `docs/local-render.md`, which arrive with `feat/render-setup` (merge that
   right after).
+- `feat/render-setup` (after `feat/local-render`; its PR shows both commits
+  until that merges): the Mac script, `companion/check.ts` and the docs. No
+  app code changes.
 
 1. #43 `feat/auto-mix`: playback-only. The plan schema
    gains an optional field, so stored plans stay valid. Nothing depends on it.
