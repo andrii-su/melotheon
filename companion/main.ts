@@ -1,0 +1,46 @@
+/**
+ * Start the render companion: `npm run render-companion` (add `-- --mock`
+ * for a stand-in engine). Options: `--port N` (default 7311), `--config PATH`
+ * (default ~/.melotheon/render-engine.json or $MELOTHEON_RENDER_CONFIG),
+ * `--allow-origin URL` (repeatable, for a dev server on another port).
+ */
+import { mkdtemp, rm } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { audioCppEngine, mockEngine } from "./engines.ts";
+import { createRenderServer, defaultOrigins } from "./render-server.ts";
+
+/** The port the app looks for the companion on. */
+export const DEFAULT_PORT = 7311;
+
+const { values } = parseArgs({
+  options: {
+    port: { type: "string", default: String(DEFAULT_PORT) },
+    config: { type: "string" },
+    mock: { type: "boolean", default: false },
+    "allow-origin": { type: "string", multiple: true, default: [] },
+  },
+});
+
+const configPath = values.config ?? process.env.MELOTHEON_RENDER_CONFIG ?? join(homedir(), ".melotheon", "render-engine.json");
+const engine = values.mock ? mockEngine() : audioCppEngine(configPath);
+const workDir = await mkdtemp(join(tmpdir(), "melotheon-render-"));
+const server = createRenderServer({ engine, workDir, allowedOrigins: [...defaultOrigins, ...values["allow-origin"]] });
+
+const port = Number(values.port);
+server.listen(port, "127.0.0.1", async () => {
+  const health = await engine.health();
+  console.log(`Melotheon render companion on http://127.0.0.1:${port} (${health.engine}${health.backend ? `, ${health.backend}` : ""})`);
+  console.log(health.ready ? `Ready: ${health.model}` : `Not ready: ${health.problem}`);
+});
+
+async function shutdown() {
+  server.close();
+  // Stop running engines first: they would otherwise outlive the companion and write into a deleted folder.
+  await server.abortAll();
+  await rm(workDir, { recursive: true, force: true });
+  process.exit(0);
+}
+process.on("SIGINT", () => void shutdown());
+process.on("SIGTERM", () => void shutdown());

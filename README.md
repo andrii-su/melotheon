@@ -127,6 +127,13 @@ keyboard activation and Stop while `Starting…` is visible. Headless Chromium
 has been used to check that generated plans start and keep the scheduler on
 time; nobody has listened to the output yet.
 
+## Local AI render
+
+Melotheon can re-render a draft with ACE-Step 1.5 on your own computer
+(Apple Silicon Mac first). Set it up once with `scripts/setup-render-mac.sh`,
+then run `npm run render-companion` next to the app. See
+[docs/local-render.md](docs/local-render.md).
+
 ## Studio controls
 
 1. **Prompt:** describe the music ("calm dreamy ambient that slowly builds,

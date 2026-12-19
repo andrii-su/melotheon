@@ -70,6 +70,10 @@ input[type="range"] { width: 100%; margin: 20px 0 12px; accent-color: #b1a0ff; c
 .studio-main { display: grid; gap: 20px; min-width: 0; }
 .studio-side { position: sticky; top: 16px; }
 .studio-side .demo-player { margin-top: 0; }
+.render-engine { margin-top: 14px; padding: 16px 20px; border: 1px solid #3a3450; border-radius: 16px; background: #17151f; }
+.render-engine-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.render-engine h3 { margin: 0; font-size: 0.95rem; }
+.render-engine-hint { margin: 8px 0 0; color: #a59fbd; font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere; }
 .panel h2 { margin-bottom: 18px; }
 textarea, select, .seed-row input { font: inherit; font-size: 14px; color: #edeef4; background: #151822; border: 1px solid #404555; border-radius: 10px; padding: 12px 14px; }
 textarea { width: 100%; resize: vertical; line-height: 1.5; }

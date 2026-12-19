@@ -15,7 +15,8 @@ export interface ModelInfo {
   /** Licence name shown to the user before any download. */
   readonly license: string;
   readonly commercialUse: "yes" | "conditional" | "no";
-  readonly runtime: "browser-webgpu" | "browser-wasm" | "server";
+  /** Where it runs; "local" is a companion process on the user's own machine. */
+  readonly runtime: "browser-webgpu" | "browser-wasm" | "server" | "local";
   /** Approximate download size for browser runtimes. */
   readonly downloadBytes?: number;
 }
@@ -84,6 +85,56 @@ export interface AudioModelProvider {
   dispose(): Promise<void>;
 }
 
+/** Whether an audio-to-audio engine can render, and if not, what to tell the user. */
+export interface RestyleStatus {
+  readonly ready: boolean;
+  /** One line explaining what is missing and how to install it, when not ready. */
+  readonly hint?: string;
+  /** Model name to show, when ready. */
+  readonly model?: string;
+  /** Preset ids and labels the engine offers. */
+  readonly presets: Readonly<Record<string, string>>;
+}
+
+/** Progress of a running render. */
+export interface RestyleProgress {
+  /** 0–1. */
+  readonly fraction: number;
+  readonly elapsedSeconds: number;
+  /** Estimated seconds left. */
+  readonly etaSeconds: number;
+}
+
+/** Options for re-rendering a draft. */
+export interface RestyleOptions extends GenerationOptions {
+  /** A preset id from {@link RestyleStatus.presets}. */
+  readonly preset: string;
+  readonly bpm: number;
+  readonly durationSeconds: number;
+  readonly onProgress?: (progress: RestyleProgress) => void;
+}
+
+/** A rendered track and how it was made. */
+export interface RestyledAudio {
+  /** The render as a WAV file. */
+  readonly audio: Blob;
+  /** The render's settings as sidecar JSON (see `domain/render-info.ts`). */
+  readonly info: unknown;
+}
+
+/** An audio-to-audio model that re-renders a draft (ACE-Step cover via audio.cpp, …). */
+export interface RestyleProvider {
+  readonly info: ModelInfo;
+  status(signal?: AbortSignal): Promise<RestyleStatus>;
+  /**
+   * Render `draft` (a WAV file).
+   *
+   * @throws {DOMException} `AbortError` when `options.signal` aborts; the render is cancelled.
+   * @throws {ModelUnavailableError} When the engine is not installed or not running.
+   */
+  restyle(draft: Blob, options: RestyleOptions): Promise<RestyledAudio>;
+}
+
 /** A provider was used although it is not configured or not supported here. */
 export class ModelUnavailableError extends Error {
   constructor(modelId: string, reason: string) {
@@ -99,7 +150,14 @@ export class ModelUnavailableError extends Error {
  * transformers.js or server implementation exists.
  */
 export class UnavailableSymbolicProvider implements SymbolicModelProvider {
-  constructor(readonly info: ModelInfo, private readonly reason = "not configured") {}
+  readonly info: ModelInfo;
+  private readonly reason: string;
+
+  // Plain fields rather than parameter properties: the companion's Node build strips types and cannot run those.
+  constructor(info: ModelInfo, reason = "not configured") {
+    this.info = info;
+    this.reason = reason;
+  }
 
   async isSupported(): Promise<boolean> { return false; }
 
