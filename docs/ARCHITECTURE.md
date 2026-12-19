@@ -111,7 +111,14 @@ and per-decision forks, so equal requests give equal plans.
   through the stars the path crosses, matching the playback dot. Every style
   needs a family in `styleFamilies` (the type enforces it). `StudioSettings.stylePath` holds the
   drawn path; prompts and endless evolution clear it. The mood's tempo is
-  clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`).
+  clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`), bar by
+  bar: `tempoCurve` follows the genre path, changing only at phrase starts
+  (by 2–12 BPM at a time, so big moves glide), and stores it as
+  `timeline[i].bpm`; `plan.bpm` is the first bar's. A fixed tempo holds
+  throughout. `domain/tempo.ts` turns bars into seconds for the playhead,
+  seeking, the draft recording and the endless hand-over; the Strudel
+  session's tempo follower switches `cps` just before each bar whose tempo
+  differs (`services/audio/tempo-follower.ts`).
   Optional profile fields add rhythm the sixteen-step patterns cannot hold:
   `hatRolls` (off-beat hats become 2–4 hit rolls, carried as `roll` on note
   events and written `[80 80 80]@1` in mini-notation), `sectionDrums`

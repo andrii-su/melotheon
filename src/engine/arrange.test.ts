@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MusicPlanV2Schema } from "../domain/music-plan";
-import { compose, rhythmRoles, type CompositionRequest } from "./arrange";
+import { compose, MAX_TEMPO_STEP, MIN_TEMPO_STEP, rhythmRoles, type CompositionRequest } from "./arrange";
 import { createJourney, emotionPresets } from "./emotion";
 import { styleProfiles } from "./styles";
 
@@ -203,5 +203,32 @@ describe("harmony over the piece", () => {
       const plan = compose({ ...ambient, roles: { hat: 0, bass: 0, kick: 0, snare: 0 } });
       expect(plan.tracks.map((track) => track.role).filter((role) => rhythmRoles.includes(role))).toEqual([]);
     });
+  });
+});
+
+describe("tempo along the genre path", () => {
+  const journey = (bpm?: number): CompositionRequest => ({
+    seed: "tempo", bars: 64, volume: 0.6, emotion: createJourney(emotionPresets.calm, emotionPresets.energetic, "linear"),
+    styles: [{ at: 0, mix: { lofi: 1 } }, { at: 1, mix: { house: 1 } }], ...(bpm ? { bpm } : {}),
+  });
+
+  it("rises from lo-fi to house tempo, changing only at phrase starts and by bounded steps", () => {
+    const plan = compose(journey());
+    const tempos = plan.timeline.map((bar) => bar.bpm!);
+    expect(plan.bpm).toBe(tempos[0]);
+    expect(tempos[0]).toBeLessThanOrEqual(styleProfiles.lofi.bpm.max);
+    expect(tempos[63]).toBeGreaterThanOrEqual(styleProfiles.house.bpm.min);
+    tempos.forEach((bpm, bar) => {
+      if (bar === 0 || bpm === tempos[bar - 1]) return;
+      expect(bar % 4).toBe(0);
+      expect(Math.abs(bpm - tempos[bar - 1])).toBeGreaterThanOrEqual(MIN_TEMPO_STEP);
+      expect(Math.abs(bpm - tempos[bar - 1])).toBeLessThanOrEqual(MAX_TEMPO_STEP);
+    });
+  });
+
+  it("holds a fixed tempo and stores no per-bar tempo", () => {
+    const plan = compose(journey(100));
+    expect(plan.bpm).toBe(100);
+    expect(plan.timeline.every((bar) => bar.bpm === undefined)).toBe(true);
   });
 });

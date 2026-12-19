@@ -1,3 +1,4 @@
+import { barTempos } from "../../domain/tempo";
 import { MusicPlanSchema, type MusicPlan } from "../../domain/music-plan";
 import { autoMixTimeline, type AutoBar } from "../../engine/auto-mix";
 import type { AudioEngine } from "./audio-engine";
@@ -15,7 +16,10 @@ export type CompiledTrack = CompiledTrackV1 | CompiledTrackV2;
 
 /** Patterns and timing ready for a Strudel session. One cycle is one four-beat bar. */
 export interface CompiledPlan {
+  /** Cycles per second of the first bar. */
   readonly cps: number;
+  /** Cycles per second of each bar, in the plan's own order (not rotated by {@link startingAt}): the tempo follows the genre path. */
+  readonly barCps: readonly number[];
   /** Cycles (bars) before the plan repeats: 1 for v1. */
   readonly bars: number;
   /** v2 only: 0–1 swing of off-beat sixteenths. */
@@ -36,9 +40,11 @@ export interface CompiledPlan {
 export function compileMusicPlan(input: MusicPlan): CompiledPlan {
   const plan = MusicPlanSchema.parse(input);
   const mix = autoMixTimeline(plan);
-  if (plan.version === 2) return { cps: plan.bpm / 240, bars: plan.bars, swing: plan.swing, tracks: compileTracksV2(plan), mix };
+  const barCps = barTempos(plan).map((bpm) => bpm / 240);
+  if (plan.version === 2) return { cps: barCps[0], barCps, bars: plan.bars, swing: plan.swing, tracks: compileTracksV2(plan), mix };
   return {
     cps: plan.bpm / 240,
+    barCps,
     bars: 1,
     mix,
     tracks: plan.tracks.map((track) => ({

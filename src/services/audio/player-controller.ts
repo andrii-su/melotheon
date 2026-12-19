@@ -1,4 +1,5 @@
 import type { MusicPlan } from "../../domain/music-plan";
+import { planSeconds } from "../../domain/tempo";
 import { usePlayerStore } from "../../state/player-store";
 import type { AudioEngine } from "./audio-engine";
 
@@ -23,7 +24,7 @@ export class PlayerController {
     store.setStatus("loading");
     try {
       await this.engine.play(plan, fromBar);
-      const skippedMs = plan.version === 2 ? fromBar * 240_000 / plan.bpm : 0;
+      const skippedMs = plan.version === 2 ? planSeconds(plan, 0, fromBar) * 1000 : 0;
       if (revision === this.current) store.setStatus("playing", performance.now() - skippedMs);
     } catch (error) {
       if (revision === this.current) {

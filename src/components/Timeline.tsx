@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { tempoLabel } from "../domain/tempo";
 import type { MusicPlanV2 } from "../domain/music-plan";
 import { roles } from "../engine/styles";
 
@@ -46,7 +47,7 @@ export function Timeline({ plan, currentBar, onSeek }: TimelineProps) {
       <p className="eyebrow">06 / How it develops</p>
       <h2 id="timeline-title">Timeline</h2>
       <p className="control-hint">
-        {plan.bars} bars · {plan.bpm} BPM · {plan.key} · {plan.sections.length} sections. Hover a bar for details{onSeek ? "; click to jump there" : ""}.
+        {plan.bars} bars · {tempoLabel(plan)} · {plan.key} · {plan.sections.length} sections. Hover a bar for details{onSeek ? "; click to jump there" : ""}.
       </p>
       <div className={`timeline-canvas${onSeek ? " seekable" : ""}`} onMouseMove={(event) => setHovered(barAt(event))}
         onMouseLeave={() => setHovered(null)} onClick={onSeek ? (event) => onSeek(barAt(event)) : undefined}
