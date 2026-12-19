@@ -43,7 +43,33 @@ const log = (line: string) => console.log(`[companion] ${line}`);
 /** A Vite plugin that runs the render companion while the dev server runs. */
 export function renderCompanion(): Plugin {
   let child: ChildProcess | undefined;
-  const stop = () => { child?.kill("SIGTERM"); child = undefined; };
+  /** Settles when the last stopped companion has exited, so a restarted dev server does not find its port still taken. */
+  let previousExit: Promise<void> = Promise.resolve();
+  let exitHook = false;
+  const stop = () => {
+    const stopping = child;
+    child = undefined;
+    if (!stopping || stopping.exitCode !== null || stopping.signalCode !== null) return;
+    previousExit = new Promise((resolve) => stopping.once("exit", () => resolve()));
+    stopping.kill("SIGTERM");
+  };
+
+  async function start(port: number): Promise<void> {
+    await previousExit;
+    const entry = fileURLToPath(new URL("./main.ts", import.meta.url));
+    const started = spawn(process.execPath, companionArgs(entry, devOrigins(port)), { stdio: ["pipe", "pipe", "pipe"] });
+    child = started;
+    const forward = (chunk: Buffer) => chunk.toString("utf8").split(/\r?\n/).filter(Boolean).forEach(log);
+    started.stdout?.on("data", forward);
+    started.stderr?.on("data", forward);
+    started.on("error", (error) => log(`could not start: ${error.message}`));
+    started.on("exit", (code, signal) => {
+      if (child === started) child = undefined;
+      if (code === PORT_IN_USE_EXIT) log("another companion already runs on its port; the app uses that one.");
+      else if (code !== 0 && signal === null) log(`stopped with exit code ${code}; AI render is unavailable until you restart npm run dev (or run npm run render-companion).`);
+    });
+  }
+
   return {
     name: "melotheon-render-companion",
     apply: "serve",
@@ -53,22 +79,13 @@ export function renderCompanion(): Plugin {
         log(`not started: Node.js ${process.versions.node} cannot run it; install Node.js ${MIN_NODE.join(".")} or newer (AI render stays unavailable).`);
         return;
       }
-      server.httpServer?.once("listening", () => {
-        const { port } = server.httpServer?.address() as AddressInfo;
-        const entry = fileURLToPath(new URL("./main.ts", import.meta.url));
-        child = spawn(process.execPath, companionArgs(entry, devOrigins(port)), { stdio: ["pipe", "pipe", "pipe"] });
-        const forward = (chunk: Buffer) => chunk.toString("utf8").split(/\r?\n/).filter(Boolean).forEach(log);
-        child.stdout?.on("data", forward);
-        child.stderr?.on("data", forward);
-        child.on("error", (error) => log(`could not start: ${error.message}`));
-        child.on("exit", (code, signal) => {
-          child = undefined;
-          if (code === PORT_IN_USE_EXIT) log("another companion already runs on its port; the app uses that one.");
-          else if (code !== 0 && signal === null) log(`stopped with exit code ${code}; AI render is unavailable until you restart npm run dev (or run npm run render-companion).`);
-        });
-      });
+      // Vite calls this again on every restart (config edit, "r"): the old server closes first, which stops its companion.
+      server.httpServer?.once("listening", () => void start((server.httpServer?.address() as AddressInfo).port));
       server.httpServer?.once("close", stop);
-      process.once("exit", stop);
+      if (!exitHook) {
+        exitHook = true;
+        process.once("exit", stop);
+      }
     },
   };
 }
