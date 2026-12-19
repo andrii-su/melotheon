@@ -161,6 +161,46 @@ IndexedDB databases are origin-specific. Browser presets will not automatically
 appear in the desktop WebView. Synchronization and import/export are separate
 future capabilities.
 
+## Comparing a render with its draft
+
+The "Draft and render" panel (`components/RenderCompare.tsx`) works before
+any render engine exists:
+
+- **Draft (A):** "Record draft" plays the composed plan once from bar 1 and
+  records the master output (after the limiter) in real time, through an
+  AudioWorklet (`services/audio/draft-recorder.ts`; a ScriptProcessor dropped
+  buffers in the spike). The worklet is a bundled file
+  (`recorder.worklet.ts?worker&url`), not a Blob URL, because the desktop
+  CSP allows only `'self'` scripts. It is connected before playback starts,
+  so the first note is kept; blocks recorded while samples load are dropped
+  (minus a 0.3 s lead-in) and up to 1 s of leading silence is trimmed. A
+  quantum whose input has no active source is recorded as silence, or quiet
+  stretches would vanish. The take ends after the plan's length in recorded
+  samples, not wall time: the audio clock can lag the wall clock (measured
+  4.62 s per 5 s in headless Chromium), which cut the end off. Stopping or
+  restarting playback elsewhere aborts
+  the recording; A/B play is disabled while it runs. Endless mode must be off, or the next chapter would leak into the
+  recording. "Download WAV" encodes 16-bit PCM (`wav.ts`).
+- **Render (B):** drop or choose a WAV, MP3 or FLAC, optionally with a
+  sidecar JSON of the same name (`domain/render-info.ts`: model, preset,
+  prompt, seed, settings, similarity, draft). The local render engine will
+  write that sidecar. Unknown fields are ignored. Files are decoded at
+  48 kHz.
+- **A/B** (`ab-player.ts`): its own AudioContext plays both tracks from the
+  same start time; switching only moves gain (15 ms fade), so the position is
+  kept. Starting A/B stops the live draft.
+- **Similarity** (`similarity.ts`): ports the spike's measures, on up to
+  the first 2 minutes at 48 kHz:
+  - rhythm: onset correlation within ±100 ms;
+  - harmony: per-frame chroma cosine;
+  - key: whole-clip chroma cosine;
+  - beat: autocorrelation at the draft's tempo.
+
+  It runs in a Web Worker (`similarity.worker.ts`, via
+  `measure-similarity.ts`) with cached FFT tables, on the overlap of the two
+  tracks only. One deliberate difference: harmony skips frames silent in both tracks. When
+  no measurement exists yet, the sidecar's reported numbers are shown.
+
 ## Deferred decisions
 
 - LLM provider, backend hosting, authentication, and request limits.
