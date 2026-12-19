@@ -153,8 +153,11 @@ export class LocalRenderProvider implements RestyleProvider {
     if (job.state === "cancelled") throw abortError();
     if (job.state === "failed") throw new Error(job.error ?? "The render failed.");
     onProgress?.({ fraction: 1, elapsedSeconds: job.elapsedSeconds, etaSeconds: 0 });
-    const [audio, info] = await Promise.all([this.request(`/renders/${job.id}/audio`), this.request(`/renders/${job.id}/info`)]);
+    const [audio, info] = await Promise.all([this.request(`/renders/${job.id}/audio`, { signal }), this.request(`/renders/${job.id}/info`, { signal })]);
     if (!audio.ok) throw new Error(await LocalRenderProvider.failure(audio));
-    return { audio: await audio.blob(), info: info.ok ? await info.json() : null };
+    const result = { audio: await audio.blob(), info: info.ok ? await info.json() : null };
+    // A cancel that lands while the result downloads still wins.
+    if (signal?.aborted) throw abortError();
+    return result;
   }
 }
