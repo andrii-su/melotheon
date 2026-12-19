@@ -16,7 +16,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Audio-to-audio spike | done; #41 closed unmerged (report stays on branch `spike/a2a`, `spikes/a2a/README.md`) |
 | Auto effects and mix | #43: effects, levels and master follow the genre path and mood per bar; manual overrides with "back to auto" |
 | Import rendered audio (A/B, export) | next |
-| Local AI render (ACE-Step via audio.cpp) | 1. #45 `feat/local-render`: companion + adapter, startup detection, disabled control with install hint · 2. `feat/render-setup`: Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. render UI |
+| Local AI render (ACE-Step via audio.cpp) | 1. #45 `feat/local-render`: companion + adapter, startup detection, disabled control with install hint · 2. #46 `feat/render-setup`: Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. render UI |
 
 ### Rules from the owner (2026-12-19)
 
@@ -44,7 +44,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
   install hint names `scripts/setup-render-mac.sh` and
   `docs/local-render.md`, which arrive with `feat/render-setup` (merge that
   right after).
-- `feat/render-setup` (after `feat/local-render`; its PR shows both commits
+- #46 `feat/render-setup` (after #45; its PR shows both commits
   until that merges): the Mac script, `companion/check.ts` and the docs. No
   app code changes.
 
