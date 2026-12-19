@@ -9,6 +9,9 @@ Supported: Apple Silicon Macs (Metal). Intel Macs and Linux work on the CPU
 but are slow (about 10 s of rendering per second of audio). Windows is
 best-effort (see "Other systems").
 
+A short step-by-step checklist in Ukrainian, with the expected output of
+each step and what to send back if one fails: [try-ai-render.md](try-ai-render.md).
+
 ## Mac setup (once)
 
 Needs macOS 13.3 or newer, Node.js 22.18 or newer and about 8 GB of free

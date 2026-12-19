@@ -19,6 +19,39 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Local AI render (ACE-Step via audio.cpp) | 1. merged (#45): companion + adapter, startup detection, install hint · 2. merged (#46): Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. #48 `feat/render-ui`: AI render action under track B, presets, prompt from genre path and mood (editable), seed, progress/ETA/cancel; verified with the mock engine |
 | Launch check of `main` (2026-12-19) | passes; found every Play waiting 10 s (a `gm_vibraphone` soundfont zone never decodes in headless Chromium 160): #47 skips a failed sound for the rest of the session |
 
+### AI render usable on the owner's Mac (night of 2026-12-19)
+
+Owner report: on a MacBook Pro M3 Pro "couldn't run a2a in the UI — there
+is no way to do it". The pod cannot run a Mac, so the path is made
+self-diagnosing and tested on Linux with shims and a fake engine.
+
+Silent failures found in the review of clone → `npm ci` → setup → companion
+→ `npm run dev` → box → Compare, and the fix for each:
+
+| Failure | Fix |
+|---------|-----|
+| Companion needed a second terminal; easy to miss | #50: `npm run dev` starts it (Vite plugin), stops with it |
+| Box re-checked only on window focus | #50: every 5 s while not ready; 4 s health timeout |
+| Node 22.12–22.17 allowed by `engines` but cannot run `.ts` | #50/#51: engines ^22.18; `require-node.mjs` says so |
+| Old companion on 7311 → stack trace | #50: clear message, exit code 2 |
+| Health said "ready" for a binary macOS kills, a wrong-CPU build or a truncated model | #51: health runs `--version` and checks sizes; fix commands |
+| UI hint generic | #51: failed check + copyable fix + `npm run render-doctor` |
+| Setup re-hashed 6 GB every run; a complete `.part` was re-requested; unpack not atomic; errors without a step | setup-script PR: `.verified` stamps, size check, atomic unpack, `FAILED at step N/6`, `--dry-run` |
+| First Play waited 10 s on a soundfont zone that never decodes | #49: 3.5 s per piece after the file arrives |
+
+Verified against upstream on 2026-12-19: the audio.cpp `v0.9.8-mr3-acemusic`
+macOS arm64 asset name, size and sha256 match (GitHub API); the binary is a
+single Mach-O (minOS 13.3, signed, Metal library embedded, `--version` and
+`--list-devices`). The HF repo `audio-cpp/audio.cpp-gguf` publishes ACE-Step
+1.5 turbo only as q8_0 (6.2 GB) and bf16 (10 GB): **no q4/q5**, so q8_0 is
+the default on every Mac; `--model bf16` is opt-in, and the doctor warns
+below 16 GB (q8) or 32 GB (bf16) of memory.
+
+Not verified: anything on a real Mac (Metal render, the `--list-devices`
+output format, Gatekeeper). Owner checklist: `docs/try-ai-render.md`.
+Upstream issue draft for the soundfont hang:
+`docs/upstream/strudel-soundfonts-decode-hang.md` (on #49; not filed).
+
 ### Rules from the owner (2026-12-19)
 
 - **PR cap:** at most 5 of my open PRs per repo at a time (Dependabot PRs
