@@ -9,6 +9,7 @@ import {
 } from "../engine/emotion";
 import type { MusicIntent } from "../engine/prompt";
 import { flowAt, flowEmotion, flowMix, flowShape, flowTonic } from "../engine/flow";
+import type { MasterOverrides, MasterParams } from "../engine/auto-mix";
 import type { MixerOverrides, Strip } from "../engine/effects";
 import { createRng } from "../engine/random";
 import { genreLayout, mixAtPoint, pathKeyframes, pathTimeline, type MapKeyframe } from "../engine/genre-map";
@@ -41,8 +42,13 @@ export interface StudioSettings {
   readonly title: string | null;
   /** Sampled instruments where styles define them, or synth only. */
   readonly instruments: "sampled" | "synth";
-  /** The user's per-instrument mixer changes; playback-only, never part of the composition. */
+  /**
+   * The user's per-instrument mixer changes; playback-only, never part of the
+   * composition. Fields left out follow the automatic mix.
+   */
   readonly mixer: MixerOverrides;
+  /** The user's master changes; fields left out follow the automatic mix. */
+  readonly master: MasterOverrides;
 }
 
 const defaultPath = pathKeyframes([genreLayout().lofi, genreLayout().house]);
@@ -66,6 +72,7 @@ export const defaultStudioSettings: StudioSettings = {
   title: null,
   instruments: "sampled",
   mixer: {},
+  master: {},
 };
 
 /** The settings with `patch` merged into `role`'s mixer overrides. */
@@ -73,10 +80,32 @@ export function withStrip(settings: StudioSettings, role: Role, patch: Partial<S
   return { ...settings, mixer: { ...settings.mixer, [role]: { ...settings.mixer[role], ...patch } } };
 }
 
-/** The settings with `role`'s mixer overrides removed, so it follows the style again. */
-export function withoutStrip(settings: StudioSettings, role: Role): StudioSettings {
-  const { [role]: _removed, ...mixer } = settings.mixer;
-  return { ...settings, mixer };
+/**
+ * The settings with `role`'s override of `field` removed (all of its overrides
+ * when `field` is omitted), so that control follows the automatic mix again.
+ */
+export function withoutStrip(settings: StudioSettings, role: Role, field?: keyof Strip): StudioSettings {
+  const { [role]: strip, ...others } = settings.mixer;
+  if (field === undefined || strip === undefined) return { ...settings, mixer: others };
+  const { [field]: _removed, ...kept } = strip;
+  return { ...settings, mixer: Object.keys(kept).length > 0 ? { ...others, [role]: kept } : others };
+}
+
+/** The settings with `patch` merged into the master overrides. */
+export function withMaster(settings: StudioSettings, patch: Partial<MasterParams>): StudioSettings {
+  return { ...settings, master: { ...settings.master, ...patch } };
+}
+
+/** The settings with the master override of `field` removed (all of them when omitted). */
+export function withoutMaster(settings: StudioSettings, field?: keyof MasterParams): StudioSettings {
+  if (field === undefined) return { ...settings, master: {} };
+  const { [field]: _removed, ...master } = settings.master;
+  return { ...settings, master };
+}
+
+/** The settings with every mixer and master override removed: the whole panel follows the music. */
+export function withAutoMix(settings: StudioSettings): StudioSettings {
+  return { ...settings, mixer: {}, master: {} };
 }
 
 /** True when a mix has at least one positive weight. */

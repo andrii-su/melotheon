@@ -1,5 +1,9 @@
 import { create } from "zustand";
-import { applyIntent, defaultStudioSettings, evolveSettings, withoutStrip, withStrip, type StudioSettings } from "../domain/studio";
+import {
+  applyIntent, defaultStudioSettings, evolveSettings, withAutoMix, withMaster, withoutMaster, withoutStrip, withStrip,
+  type StudioSettings,
+} from "../domain/studio";
+import type { MasterParams } from "../engine/auto-mix";
 import type { Strip } from "../engine/effects";
 import type { Role } from "../engine/styles";
 import type { Emotion } from "../engine/emotion";
@@ -29,8 +33,14 @@ interface StudioState {
   evolve: (tonic: number) => void;
   /** Change one instrument's mixer strip; it applies live while playing. */
   setStrip: (role: Role, patch: Partial<Strip>) => void;
-  /** Drop one instrument's mixer changes so it follows the style's defaults. */
-  resetStrip: (role: Role) => void;
+  /** Return one instrument's control (`field`), or all of its controls, to the automatic mix. */
+  resetStrip: (role: Role, field?: keyof Strip) => void;
+  /** Change a master control; it applies live while playing. */
+  setMaster: (patch: Partial<MasterParams>) => void;
+  /** Return one master control, or all of them, to the automatic mix. */
+  resetMaster: (field?: keyof MasterParams) => void;
+  /** Return every mixer and master control to the automatic mix. */
+  resetMix: () => void;
   reset: () => void;
 }
 
@@ -58,6 +68,9 @@ export const useStudioStore = create<StudioState>()((set) => ({
     settings: evolveSettings(state.settings, state.cycle + 1, tonic), cycle: state.cycle + 1,
   })),
   setStrip: (role, patch) => set((state) => ({ settings: withStrip(state.settings, role, patch) })),
-  resetStrip: (role) => set((state) => ({ settings: withoutStrip(state.settings, role) })),
+  resetStrip: (role, field) => set((state) => ({ settings: withoutStrip(state.settings, role, field) })),
+  setMaster: (patch) => set((state) => ({ settings: withMaster(state.settings, patch) })),
+  resetMaster: (field) => set((state) => ({ settings: withoutMaster(state.settings, field) })),
+  resetMix: () => set((state) => ({ settings: withAutoMix(state.settings) })),
   reset: () => set({ settings: defaultStudioSettings, matches: [], interpretedBy: null, endless: false, cycle: 0 }),
 }));

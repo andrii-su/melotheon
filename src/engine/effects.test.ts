@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { compose } from "./arrange";
 import {
-  defaultStrip, effectiveStrips, effectPresetIds, MixerOverridesSchema, neutralEffects, planEffectDefaults, resolveEffects,
-  stripGain, styleEffectDefaults,
+  blendEffects, defaultStrip, dominantPreset, effectPresetIds, MixerOverridesSchema, neutralEffects, planEffectDefaults,
+  resolveEffects, sharesTotal, stripGain, styleEffectDefaults, type Strip,
 } from "./effects";
 import { emotionPresets } from "./emotion";
 import { roles, styleIds, styleProfiles } from "./styles";
@@ -33,32 +33,44 @@ describe("resolveEffects", () => {
   });
 });
 
+describe("blendEffects", () => {
+  it("matches a single preset and layers several", () => {
+    expect(blendEffects({ atmosphere: 0.4 }, "pad")).toEqual(resolveEffects("atmosphere", 0.4, "pad"));
+    const both = blendEffects({ atmosphere: 0.5, overdrive: 0.5 }, "lead");
+    expect(both.room).toBeCloseTo(0.3, 9);
+    expect(both.distort).toBeCloseTo(0.3, 9);
+    expect(blendEffects({}, "lead")).toEqual(neutralEffects);
+  });
+
+  it("scales shares that add up to more than 1", () => {
+    expect(blendEffects({ atmosphere: 1, tape: 1 }, "pad").room).toBeCloseTo((0.6 + 0.15) / 2, 9);
+    expect(sharesTotal({ atmosphere: 1, tape: 1 })).toBe(1);
+  });
+
+  it("takes the reverb size of the preset sending most to the reverb", () => {
+    expect(blendEffects({ atmosphere: 0.3, tape: 0.7 }, "pad").roomSize).toBe(6);
+    expect(blendEffects({ atmosphere: 0.1, tape: 0.9 }, "pad").roomSize).toBe(2);
+    expect(blendEffects({ overdrive: 1 }, "pad").roomSize).toBe(neutralEffects.roomSize);
+  });
+
+  it("names the preset with the largest share", () => {
+    expect(dominantPreset({ tape: 0.2, wide: 0.5 })).toBe("wide");
+    expect(dominantPreset({})).toBe("dry");
+  });
+});
+
 describe("strips", () => {
-  it("layers user overrides over style defaults", () => {
-    expect(effectiveStrips(styleEffectDefaults({ metal: 1 }), {}).chords).toMatchObject({ preset: "overdrive", amount: 0.7 });
-    expect(effectiveStrips(styleEffectDefaults({ metal: 1 }), { chords: { amount: 0.2 } }).chords).toMatchObject({ preset: "overdrive", amount: 0.2 });
-    expect(effectiveStrips(styleEffectDefaults({ metal: 1 }), {}).kick).toEqual(defaultStrip);
-  });
-
-  it("plays dry when no style is selected", () => {
-    expect(effectiveStrips(styleEffectDefaults({}), {}).pad).toEqual(defaultStrip);
-    expect(effectiveStrips(styleEffectDefaults({ ambient: 0 }), { lead: { volume: 0.5 } }).lead.volume).toBe(0.5);
-  });
-
-  it("keeps overrides when the style changes", () => {
-    const overrides = { pad: { preset: "tape" as const } };
-    expect(effectiveStrips(styleEffectDefaults({ ambient: 1 }), overrides).pad.preset).toBe("tape");
-    expect(effectiveStrips(styleEffectDefaults({ house: 1 }), overrides).pad.preset).toBe("tape");
-  });
+  const strips = (change: Partial<Record<string, Partial<Strip>>>) =>
+    Object.fromEntries(roles.map((role) => [role, { ...defaultStrip, ...change[role] }])) as Record<(typeof roles)[number], Strip>;
 
   it("mutes, and solo silences the others", () => {
-    const soloLead = effectiveStrips(styleEffectDefaults({ house: 1 }), { lead: { solo: true, volume: 0.8 } });
+    const soloLead = strips({ lead: { solo: true, volume: 0.8 } });
     expect(stripGain(soloLead, "lead")).toBe(0.8);
     expect(stripGain(soloLead, "bass")).toBe(0);
-    const mutedSolo = effectiveStrips(styleEffectDefaults({ house: 1 }), { lead: { solo: true, muted: true } });
+    const mutedSolo = strips({ lead: { solo: true, muted: true } });
     expect(stripGain(mutedSolo, "lead")).toBe(0);
     expect(stripGain(mutedSolo, "bass")).toBe(0);
-    expect(stripGain(effectiveStrips(styleEffectDefaults({ house: 1 }), {}), "bass")).toBe(1);
+    expect(stripGain(strips({}), "bass")).toBe(1);
   });
 
   it("every style default names a preset and a valid amount", () => {

@@ -27,7 +27,7 @@ import {
 } from "./parts";
 import { createRng, type Rng } from "./random";
 import {
-  blendStyles, mixAt, roles, StyleTimelineSchema, styleProfiles, type BlendedStyle, type Role, type StyleMix,
+  blendStyles, mixAt, normalizeMix, roles, StyleTimelineSchema, styleProfiles, type BlendedStyle, type Role, type StyleMix,
 } from "./styles";
 import { keyName, melodicDegrees, modesByBrightness, romanNumeral, type Chord, type Key, type ModeName } from "./theory";
 
@@ -243,6 +243,14 @@ function styleLabel(mix: StyleMix): string {
     .join(" + ");
 }
 
+/** The mix normalised and rounded to 0.001, without zero weights, to keep the stored timeline small. */
+function roundMix(mix: StyleMix): StyleMix {
+  return Object.fromEntries(normalizeMix(mix).flatMap(([id, weight]) => {
+    const rounded = Math.round(weight * 1000) / 1000;
+    return rounded > 0 ? [[id, rounded]] : [];
+  }));
+}
+
 function averageMix(states: readonly BarState[]): StyleMix {
   const sum: StyleMix = {};
   for (const state of states) {
@@ -301,7 +309,7 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
     timeline.push({
       chord: romanNumeral(plan.key, context.slots[0].chord), style: styleLabel(state.mix), mode: plan.key.mode, key: keyName(plan.key),
       energy: state.arc.energy, tension: state.emotion.tension, valence: state.emotion.valence,
-      arousal: state.emotion.arousal, motif: [...phraseBar.applied],
+      arousal: state.emotion.arousal, motif: [...phraseBar.applied], mix: roundMix(state.mix),
     });
   });
 

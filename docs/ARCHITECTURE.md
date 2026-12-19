@@ -57,12 +57,25 @@ note (`s("[bassdrum1@1 ~@3 …]")`). Catalogue gains match each sound's loudness
 to the synth it replaces.
 
 Effects are live and playback-only. `engine/effects.ts` defines presets, how
-an amount interpolates them from neutral, style defaults, and strips (user
-overrides over defaults, mute and solo). `compose()` writes the style's
-default effect on each track (`track.effect`), and the live mix follows the
-plan that is playing, so an endless chapter's defaults change exactly at its
-hand-over. The studio settings keep only the user's overrides (`mixer`). `live-mix.ts` holds the resolved values; every v2
-track reads them through Strudel `signal()` at query time (`postgain`, `room`,
+shares of several presets blend from neutral (`blendEffects`), and mute/solo
+gain. The mix follows the music automatically (`engine/auto-mix.ts`): every
+genre has a profile (its style's `effects` and `levels`, plus its family's
+master), every emotion preset has a mood profile, and each bar blends the
+profiles of its genre mix (stored per bar as `timeline[].mix`) and its
+emotion (Gaussian weights around the emotion presets, `MOOD_WIDTH`). Genre
+levels apply relative to the plan's average, since the track gains already
+include it. Shares under 1% are dropped so far-off moods add no effect
+nodes. The user's overrides (`mixer` per role and field, `master`) are
+layered on top by `mixBar`: a chosen preset replaces the blend, an amount
+alone scales it, a volume replaces the automatic one; unset fields stay
+automatic and the panel marks set ones "manual ↺". Plans without a per-bar
+mix fall back to `track.effect`. Each compiled plan carries its own automatic mix and each compiled bar its
+plan index, so a queued endless chapter plays its own mix from its first note
+and a seek keeps every bar's values; only the overrides are shared.
+The master (space, tone, level) is applied per instrument rather than on a
+new bus: space adds reverb send (none on kick and bass), tone scales every
+low-pass, level scales gain. `live-mix.ts` resolves the values per plan and bar (cached until the
+overrides change); each bar of every v2 track reads its own values through Strudel `signal()` at query time (`postgain`, `room`,
 `delay`, `distort`, `shape`, `crush`, `hpf`, `phaser`, `pan`, and the bar's
 `lpf` scaled), so a change is heard at the next scheduler tick. Neutral
 effects are left `undefined`, because superdough adds an audio node for every

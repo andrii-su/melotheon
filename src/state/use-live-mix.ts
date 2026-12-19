@@ -1,15 +1,21 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import type { MusicPlan } from "../domain/music-plan";
-import { effectiveStrips, planEffectDefaults, type MixerOverrides } from "../engine/effects";
-import { setLiveMix } from "../services/audio/live-mix";
+import { autoMixTimeline, type AutoBar, type MasterOverrides } from "../engine/auto-mix";
+import type { MixerOverrides } from "../engine/effects";
+import { setMixOverrides } from "../services/audio/live-mix";
+
+/** The automatic mix of every bar of `plan` for the panel, recomputed only when the plan changes. */
+export function useAutoMix(plan: MusicPlan | null): readonly AutoBar[] | null {
+  return useMemo(() => plan ? autoMixTimeline(plan) : null, [plan]);
+}
 
 /**
- * Keep the live mix in step with the effect defaults of the plan that plays
- * (so an endless chapter's new defaults arrive exactly at its hand-over, and
- * unapplied edits do not change what plays) and the user's mixer overrides.
+ * Send the user's mixer and master overrides to playback. Each playing plan
+ * carries its own automatic mix (see `compileMusicPlan`), so only the
+ * overrides are shared.
  */
-export function useLiveMix(plan: MusicPlan | null, overrides: MixerOverrides): void {
+export function useLiveMix(overrides: MixerOverrides, master: MasterOverrides): void {
   useEffect(() => {
-    setLiveMix(effectiveStrips(plan ? planEffectDefaults(plan) : {}, overrides));
-  }, [plan, overrides]);
+    setMixOverrides(overrides, master);
+  }, [overrides, master]);
 }

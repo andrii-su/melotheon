@@ -6,7 +6,7 @@ import { flowAt, styleNeighbours } from "../engine/flow";
 import { genreLayout, mixAtPoint, pathKeyframes, pathTimeline } from "../engine/genre-map";
 import { dominantStyle, StyleMixSchema } from "../engine/styles";
 import {
-  applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest, withoutStrip, withStrip,
+  applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest, withAutoMix, withMaster, withoutMaster, withoutStrip, withStrip,
   withStylePath, type StudioSettings,
 } from "./studio";
 
@@ -159,6 +159,23 @@ describe("mixer overrides", () => {
     expect(second.mixer).toEqual({ lead: { preset: "tape", amount: 0.3 } });
     expect(withoutStrip(second, "lead").mixer).toEqual({});
     expect(defaultStudioSettings.mixer).toEqual({});
+  });
+
+  it("returns one control to auto and keeps the others", () => {
+    const mixed = withStrip(withStrip(defaultStudioSettings, "lead", { preset: "tape", volume: 0.4 }), "pad", { muted: true });
+    expect(withoutStrip(mixed, "lead", "preset").mixer).toEqual({ lead: { volume: 0.4 }, pad: { muted: true } });
+    expect(withoutStrip(withoutStrip(mixed, "lead", "preset"), "lead", "volume").mixer).toEqual({ pad: { muted: true } });
+    expect(withoutStrip(mixed, "bass", "volume").mixer).toEqual(mixed.mixer);
+  });
+
+  it("overrides and resets master fields, and returns the whole panel to auto", () => {
+    const mastered = withMaster(withMaster(defaultStudioSettings, { tone: 1.2 }), { level: 0.8 });
+    expect(mastered.master).toEqual({ tone: 1.2, level: 0.8 });
+    expect(withoutMaster(mastered, "tone").master).toEqual({ level: 0.8 });
+    expect(withoutMaster(mastered).master).toEqual({});
+    const auto = withAutoMix(withStrip(mastered, "lead", { volume: 0.1 }));
+    expect(auto.mixer).toEqual({});
+    expect(auto.master).toEqual({});
   });
 
   it("keeps mixer overrides through endless evolution", () => {

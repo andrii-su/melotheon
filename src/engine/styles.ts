@@ -542,6 +542,11 @@ function mapRoles<T>(build: (role: Role) => T): Record<Role, T> {
   return Object.fromEntries(roles.map((role) => [role, build(role)])) as Record<Role, T>;
 }
 
+/** The blended level multiplier per role of normalised style weights (see {@link normalizeMix}). */
+export function blendLevels(weights: readonly (readonly [StyleId, number])[]): Record<Role, number> {
+  return mapRoles((role) => average(weights, (profile) => profile.levels?.[role] ?? 1));
+}
+
 /**
  * Blend a weighted mix of styles into one parameter set.
  *
@@ -574,7 +579,7 @@ export function blendStyles(mix: StyleMix): BlendedStyle {
     stepwise: numeric("stepwise"),
     roles: mapRoles((role) => average(weights, (profile) => profile.roles[role])),
     timbres: mapRoles((role) => blendTimbre(weights, role)),
-    levels: mapRoles((role) => average(weights, (profile) => profile.levels?.[role] ?? 1)),
+    levels: blendLevels(weights),
     bassStyle: dominant.bassStyle,
     chordStyle: dominant.chordStyle,
   };

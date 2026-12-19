@@ -5,6 +5,7 @@ import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan, StrudelSession } from "./strudel-audio-engine";
 import type { CompiledTrackV2 } from "./strudel-patterns";
 import { connectMasterLimiter } from "./limiter";
+import type { AutoBar } from "../../engine/auto-mix";
 import { liveControlNames, liveControls, liveCutoff, orbitOf } from "./live-mix";
 import { loadSounds } from "./strudel-sounds";
 
@@ -23,45 +24,51 @@ const TEMPO_POLL_MS = 15;
 /** How long an 808 glide takes to reach its note. */
 const GLIDE_SECONDS = 0.12;
 
-/** The bar's low-pass cutoff, shaped live by the role's effect preset. */
-function cutoffPattern(track: CompiledTrackV2, cutoff: number): Pattern {
-  return signal(() => liveCutoff(track.role, cutoff));
+/** Bar `index`'s low-pass cutoff, shaped live by the role's effects in that bar of `mix`. */
+function cutoffPattern(track: CompiledTrackV2, cutoff: number, index: number, mix: readonly AutoBar[]): Pattern {
+  return signal(() => liveCutoff(track.role, cutoff, index, mix));
 }
 
-/** Route a track to its role's orbit and read the role's mixer values live (see `live-mix`). */
-function withLiveMix(pattern: Pattern, track: CompiledTrackV2, cps: number): Pattern {
+/**
+ * Read bar `index`'s mixer values live (see `live-mix`). Each bar reads its
+ * own values, so the automatic mix follows the plan's genre path and mood.
+ */
+function withLiveMix(pattern: Pattern, track: CompiledTrackV2, plan: CompiledPlan, index: number): Pattern {
   return liveControlNames.reduce(
-    (result, name) => result[name](signal(() => liveControls(track.role, cps)[name])),
-    pattern.orbit(orbitOf(track.role)),
+    (result, name) => result[name](signal(() => liveControls(track.role, plan.cps, index, plan.mix)[name])),
+    pattern,
   );
 }
 
-/** One v2 track as a pattern: its sampled sound when ready, otherwise its synth voice. */
-function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>): Pattern {
+/** One v2 track as a pattern on its role's orbit: its sampled sound when ready, otherwise its synth voice. */
+function trackPattern(track: CompiledTrackV2, ready: ReadonlySet<SoundId>, plan: CompiledPlan): Pattern {
   const sound = track.sound !== undefined && ready.has(track.sound.name) ? track.sound : undefined;
   const { attack, decay, sustain, release } = track.envelope;
+  const live = (pattern: Pattern, cutoff: number, index: number) =>
+    withLiveMix(pattern.lpf(cutoffPattern(track, cutoff, index, plan.mix)), track, plan, index);
   if (sound?.kind === "drum") {
     // One-shots without a note play at their recorded pitch; the synth envelope would cut their tails.
-    const bars = track.bars.map((bar) => s(bar.hits ?? "~").velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff)));
-    return cat(...bars).n(sound.variant).gain(track.gain * sound.gain);
+    const bars = track.bars.map((bar) => live(s(bar.hits ?? "~").velocity(bar.velocity), bar.cutoff, bar.index));
+    return cat(...bars).n(sound.variant).gain(track.gain * sound.gain).orbit(orbitOf(track.role));
   }
   const bars = track.bars.map((bar) => {
-    const pattern = note(bar.notes).velocity(bar.velocity).lpf(cutoffPattern(track, bar.cutoff));
+    const pattern = live(note(bar.notes).velocity(bar.velocity), bar.cutoff, bar.index);
     // A pitch envelope that starts `glide` semitones away and settles on the note (psustain 0 anchors it there).
     return bar.glide === undefined ? pattern : pattern.penv(bar.glide).pattack(0.001).pdecay(GLIDE_SECONDS).psustain(0);
   });
   if (sound) {
     // Recorded instruments carry their own decay; keep only the attack and release shaping.
-    return cat(...bars).s(sound.name).n(sound.variant).gain(track.gain * sound.gain).attack(attack).release(release);
+    return cat(...bars).s(sound.name).n(sound.variant).gain(track.gain * sound.gain).attack(attack).release(release)
+      .orbit(orbitOf(track.role));
   }
   return cat(...bars).s(track.instrument).gain(track.gain)
-    .attack(attack).decay(decay).sustain(sustain).release(release);
+    .attack(attack).decay(decay).sustain(sustain).release(release).orbit(orbitOf(track.role));
 }
 
 function buildPattern(plan: CompiledPlan, ready: ReadonlySet<SoundId>): Pattern {
   const patterns = plan.tracks.map((track) => {
     if (!("bars" in track)) return note(track.notes).s(track.instrument).gain(track.gain);
-    const pattern = withLiveMix(trackPattern(track, ready), track, plan.cps);
+    const pattern = trackPattern(track, ready, plan);
     // Swing delays the second sixteenth of each eighth-note slice.
     return plan.swing ? pattern.swingBy(plan.swing / 3, 8) : pattern;
   });
