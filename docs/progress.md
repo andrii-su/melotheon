@@ -16,7 +16,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Audio-to-audio spike | done; #41 closed unmerged (report stays on branch `spike/a2a`, `spikes/a2a/README.md`) |
 | Auto effects and mix | merged (#43): effects, levels and master follow the genre path and mood per bar; manual overrides with "back to auto" |
 | Import rendered audio (A/B, export) | merged (#44): record and download the draft, import WAV/MP3/FLAC (+ .json settings), A/B, waveforms, similarity |
-| Local AI render (ACE-Step via audio.cpp) | 1. merged (#45): companion + adapter, startup detection, install hint · 2. merged (#46): Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. RENDERUI `feat/render-ui`: AI render action under track B, presets, prompt from genre path and mood (editable), seed, progress/ETA/cancel; verified with the mock engine |
+| Local AI render (ACE-Step via audio.cpp) | 1. merged (#45): companion + adapter, startup detection, install hint · 2. merged (#46): Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. #48 `feat/render-ui`: AI render action under track B, presets, prompt from genre path and mood (editable), seed, progress/ETA/cancel; verified with the mock engine |
 | Launch check of `main` (2026-12-19) | passes; found every Play waiting 10 s (a `gm_vibraphone` soundfont zone never decodes in headless Chromium 160): #47 skips a failed sound for the rest of the session |
 
 ### Rules from the owner (2026-12-19)
@@ -42,7 +42,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 
 1. #47 `fix/remember-failed-sounds`: one file in the audio loader plus a
    test; independent of everything else.
-2. RENDERUI `feat/render-ui`: the AI render controls in the Compare panel; app code
+2. #48 `feat/render-ui`: the AI render controls in the Compare panel; app code
    only (`AiRender.tsx`, `render-prompt.ts`, small changes to
    `RenderCompare.tsx`, the compare store and the sidebar box).
 
