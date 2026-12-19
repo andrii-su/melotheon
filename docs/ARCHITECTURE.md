@@ -207,6 +207,13 @@ Rendering a draft with ACE-Step 1.5 runs on the user's own machine, never in
 the browser, a server or CI. A small Node process, the render companion
 (`companion/`, `npm run render-companion`), wraps audio.cpp:
 
+- `doctor-checks.ts`: every check as PASS/WARN/FAIL with a fix command.
+  `npm run render-doctor` (`doctor.ts`) runs all of them; the engine's
+  health runs the quick ones (config, files and sizes, `--version` once per
+  binary), and `/health` returns the failed check's `check` id and `fix`,
+  which the app shows with a Copy button. `render-assets.ts` holds the
+  audio.cpp builds and weights (names, sizes, sha256). `require-node.mjs`
+  is plain JS, so the npm scripts fail with a clear message on Node < 22.18.
 - `render-server.ts`: HTTP on `127.0.0.1:7311` only. It answers only listed
   origins (the dev server and the Tauri app; `--allow-origin` adds more) and
   requests carrying `X-Melotheon: 1` and addressed to `127.0.0.1` or

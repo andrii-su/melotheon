@@ -102,7 +102,8 @@ describe("render companion", () => {
     await serve(audioCppEngine(join(workDir, "missing.json")));
     const health = await read(await call("/health"));
     expect(health.ready).toBe(false);
-    expect(health.problem).toContain("setup-render-mac.sh");
+    expect(health).toMatchObject({ check: "config", fix: "scripts/setup-render-mac.sh" });
+    expect(health.problem).toContain("No render engine configured");
     const refused = await post();
     expect(refused.status).toBe(503);
     expect((await read(refused)).error).toContain("setup-render-mac.sh");

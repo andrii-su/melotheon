@@ -98,6 +98,25 @@ Apache-2.0. Commercial use is allowed.
 
 ## Troubleshooting
 
+Run the doctor first:
+
+```sh
+npm run render-doctor
+```
+
+It checks Node.js, memory, the engine config, the audio.cpp binary (that it
+exists and runs `--version`), the Metal backend (`--list-devices`), the
+weights (size and sha256; `-- --quick` skips the 6 GB hash) and the
+companion (that it answers and allows the app's origin; `-- --origin URL`
+for a dev server on another port). Each line is PASS, WARN or FAIL, with the
+command that fixes a problem; it exits 1 when something fails. It never
+renders (the setup script's test render does). The **Local AI render** box
+in the app shows the same failing check and fix, with a Copy button.
+
+![The box with a failed check](screenshots/render-engine-fix.png)
+
+Common problems:
+
 - **"No render engine configured"**: run `scripts/setup-render-mac.sh`.
 - **"The model weights … are missing"**: the cache moved or was cleared;
   run the script again.

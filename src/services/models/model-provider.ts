@@ -90,6 +90,10 @@ export interface RestyleStatus {
   readonly ready: boolean;
   /** One line explaining what is missing and how to install it, when not ready. */
   readonly hint?: string;
+  /** Which check failed (e.g. `config`, `binary-runs`, `companion`), when not ready. */
+  readonly check?: string;
+  /** A shell command that fixes it, for the user to copy, when there is one. */
+  readonly fix?: string;
   /** Model name to show, when ready. */
   readonly model?: string;
   /** Preset ids and labels the engine offers. */

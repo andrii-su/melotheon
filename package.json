@@ -5,14 +5,15 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": "^22.12.0 || >=24.0.0"
+    "node": "^22.18.0 || >=24.0.0"
   },
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "render-companion": "node companion/main.ts",
+    "render-companion": "node companion/require-node.mjs && node companion/main.ts",
+    "render-doctor": "node companion/require-node.mjs && node companion/doctor.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "tauri": "tauri",

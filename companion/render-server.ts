@@ -163,7 +163,7 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
     const parsed = RenderRequestSchema.safeParse(options);
     if (!parsed.success) throw new HttpError(400, `Invalid render options: ${parsed.error.issues[0]?.message}`);
     const health = await engine.health();
-    if (!health.ready) throw new HttpError(503, health.problem ?? "The render engine is not ready.");
+    if (!health.ready) throw new HttpError(503, `${health.problem ?? "The render engine is not ready."}${health.fix ? ` Fix: ${health.fix}` : ""}`);
     const id = typeof requestedId === "string" ? requestedId : randomUUID();
     const dir = join(workDir, id);
     await mkdir(dir, { recursive: true });

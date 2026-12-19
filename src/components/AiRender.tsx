@@ -53,7 +53,7 @@ export function AiRender({ plan, provider, status, busy }: AiRenderProps) {
   useEffect(() => () => running.current?.abort(), []);
 
   const ready = status?.ready === true;
-  const blocked = !ready ? (status?.hint ?? "Looking for the local render engine…")
+  const blocked = !ready ? (status ? `${status.hint ?? "The local render engine is not ready."}${status.fix ? ` Fix: ${status.fix}` : ""}` : "Looking for the local render engine…")
     : !draft ? "Record the draft first; the render starts from it."
     : !prompt.trim() ? "Write a prompt."
     : null;

@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { LocalRenderProvider, NOT_RUNNING_HINT } from "../src/services/models/local-render";
+import { LocalRenderProvider, NOT_RUNNING_HINT, START_COMMAND } from "../src/services/models/local-render";
 import { ModelUnavailableError, type RestyleProgress } from "../src/services/models/model-provider";
 import { audioCppEngine, mockEngine, type Engine } from "./engines.ts";
 import { createRenderServer, type RenderServer } from "./render-server.ts";
@@ -55,10 +55,10 @@ describe("LocalRenderProvider", () => {
     const notInstalled = await start(audioCppEngine(join(workDir, "none.json")));
     const status = await notInstalled.status();
     expect(status.ready).toBe(false);
-    expect(status.hint).toContain("setup-render-mac.sh");
+    expect(status).toMatchObject({ check: "config", fix: "scripts/setup-render-mac.sh" });
     await expect(notInstalled.restyle(draft, options)).rejects.toBeInstanceOf(ModelUnavailableError);
     const nobody = new LocalRenderProvider("http://127.0.0.1:9", 20);
-    expect(await nobody.status()).toEqual({ ready: false, hint: NOT_RUNNING_HINT, presets: {} });
+    expect(await nobody.status()).toEqual({ ready: false, hint: NOT_RUNNING_HINT, check: "companion", fix: START_COMMAND, presets: {} });
     await expect(nobody.restyle(draft, options)).rejects.toBeInstanceOf(ModelUnavailableError);
   });
 

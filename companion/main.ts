@@ -32,7 +32,7 @@ const port = Number(values.port);
 server.listen(port, "127.0.0.1", async () => {
   const health = await engine.health();
   console.log(`Melotheon render companion on http://127.0.0.1:${port} (${health.engine}${health.backend ? `, ${health.backend}` : ""})`);
-  console.log(health.ready ? `Ready: ${health.model}` : `Not ready: ${health.problem}`);
+  console.log(health.ready ? `Ready: ${health.model}` : `Not ready: ${health.problem}${health.fix ? `\n  fix: ${health.fix}` : ""}\n  check everything: npm run render-doctor`);
 });
 
 async function shutdown() {

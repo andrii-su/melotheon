@@ -82,6 +82,9 @@ input[type="range"] { width: 100%; margin: 20px 0 12px; accent-color: #b1a0ff; c
 .ai-render-seed input { width: 7.5em; font: inherit; color: #e9e6f5; background: #12111a; border: 1px solid #3a3450; border-radius: 8px; padding: 6px 8px; }
 .ai-render progress { flex: 1 1 120px; accent-color: #b1a0ff; }
 .render-engine-hint { margin: 8px 0 0; color: #a59fbd; font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere; }
+.render-engine-command { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; margin-top: 8px; font-size: 0.78rem; color: #a59fbd; }
+.render-engine-command > span { grid-column: 1 / -1; }
+.render-engine-command code { padding: 4px 8px; border-radius: 6px; background: #12111a; color: #e9e6f5; overflow-wrap: anywhere; user-select: all; }
 .panel h2 { margin-bottom: 18px; }
 textarea, select, .seed-row input { font: inherit; font-size: 14px; color: #edeef4; background: #151822; border: 1px solid #404555; border-radius: 10px; padding: 12px 14px; }
 textarea { width: 100%; resize: vertical; line-height: 1.5; }
