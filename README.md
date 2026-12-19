@@ -172,7 +172,10 @@ then run `npm run render-companion` next to the app. See
 5. **Effects and mix:** per instrument an effect preset (Dry, Atmosphere,
    Overdrive, Lo-fi tape, Telephone, Wide) with an amount, volume, mute and
    solo. Styles bring defaults (metal guitars overdriven, ambient pads in
-   reverb, lo-fi on tape); "Reset to style" drops your change. Everything
+   reverb, lo-fi on tape, phonk on a telephone lead) and a master sound
+   (space, tone, level, drive) that changes along the genre path, so a
+   journey from lo-fi to thrash gets brighter and dirtier as it goes;
+   "Reset to style" drops your change. Everything
    applies live while playing and never changes the composition. Presets
    keep the instrument's level, and a soft clipper on the master keeps loud
    settings from clipping.
