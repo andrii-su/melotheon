@@ -169,7 +169,9 @@ the browser, a server or CI. A small Node process, the render companion
 
 - `render-server.ts`: HTTP on `127.0.0.1:7311` only. It answers only listed
   origins (the dev server and the Tauri app; `--allow-origin` adds more) and
-  requests carrying `X-Melotheon: 1`, so a web page cannot drive it.
+  requests carrying `X-Melotheon: 1` and addressed to `127.0.0.1` or
+  `localhost` (DNS rebinding), so a web page cannot drive it. Stopping it
+  cancels running renders (SIGKILL after 5 s).
   Endpoints: `GET /health`, `POST /renders` (WAV body, options as JSON in
   `X-Render-Options`), `GET /renders/:id` (progress, ETA), `/audio`, `/info`
   (the sidecar JSON the Compare panel reads), `DELETE` to cancel. One render
