@@ -191,7 +191,33 @@ button.control-state.manual:hover { background: #3a3157; }
 .effects-row select { min-width: 0; padding: 7px 8px; background: #151822; color: #c5c8d5; border: 1px solid #404555; border-radius: 8px; font: inherit; font-size: 12px; }
 .effects-slider { display: grid; gap: 2px; font-size: 11px; color: #8a8fa3; }
 .effects-slider input { width: 100%; }
+.compare-tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+.compare-track { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid #262a36; border-radius: 10px; background: #12141b; }
+.compare-track h3 { margin: 0; font-size: 14px; color: #e5ddff; }
+.compare-track.dropzone { border-style: dashed; }
+.compare-track.dragging { border-color: #ad99f3; background: #1b1830; }
+.compare-meta { margin: 0; font-size: 12px; color: #a0a5b8; overflow-wrap: anywhere; }
+.compare-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.compare-progress { font-size: 12px; color: #c5c8d5; font-variant-numeric: tabular-nums; }
+.waveform { width: 100%; height: 64px; cursor: pointer; background: #0d0f14; border-radius: 6px; }
+.waveform path { stroke: #8a7cad; stroke-width: 1.5; fill: none; }
+.waveform-head { fill: #e5ddff; }
+.render-info { display: grid; gap: 4px; margin: 0; font-size: 12px; }
+.render-info div { display: grid; grid-template-columns: minmax(70px, auto) 1fr; gap: 8px; }
+.render-info dt { color: #8a8fa3; }
+.render-info dd { margin: 0; color: #c5c8d5; overflow-wrap: anywhere; }
+.ab-controls { display: grid; grid-template-columns: auto auto 1fr auto; gap: 12px; align-items: center; margin-top: 16px; }
+.ab-switch { display: flex; gap: 6px; }
+.ab-time { font-size: 12px; color: #a0a5b8; font-variant-numeric: tabular-nums; }
+.similarity { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 0; }
+.similarity div { padding: 10px; border: 1px solid #262a36; border-radius: 8px; }
+.similarity dt { font-size: 11px; color: #8a8fa3; }
+.similarity dd { margin: 2px 0 0; font-size: 20px; color: #e5ddff; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
+  .compare-tracks { grid-template-columns: 1fr; }
+  .ab-controls { grid-template-columns: auto 1fr; }
+  .ab-controls input[type="range"] { grid-column: 1 / -1; }
+  .similarity { grid-template-columns: repeat(2, 1fr); }
   .effects-row { grid-template-columns: 70px 1fr; padding-bottom: 10px; border-bottom: 1px solid #262a36; }
   .effects-row .effects-control, .effects-master .effects-control { grid-column: 2; }
   .effects-master { grid-template-columns: 70px 1fr; border-bottom: 0; }
