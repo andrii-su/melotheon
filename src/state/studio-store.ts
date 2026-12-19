@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import {
-  applyIntent, defaultStudioSettings, evolveSettings, withAutoMix, withMaster, withoutMaster, withoutStrip, withStrip,
+  applyIntent, defaultStudioSettings, randomSeed, seedForPlay, evolveSettings, withAutoMix, withMaster, withoutMaster, withoutStrip, withStrip,
   type StudioSettings,
 } from "../domain/studio";
 import type { MasterParams } from "../engine/auto-mix";
@@ -24,6 +24,11 @@ interface StudioState {
   applyInterpretation: (intent: MusicIntent, matches: readonly PromptMatch[], provider: string) => void;
   /** Pick a new random seed, giving a new variation of the same settings. */
   reseed: () => void;
+  /** When true, Play keeps the current seed (and so the riff); otherwise every fresh Play picks a new one. */
+  seedLocked: boolean;
+  setSeedLocked: (locked: boolean) => void;
+  /** The seed for a fresh Play (see {@link seedForPlay}); the settings take it. */
+  seedPlay: () => string;
   /** When true, each finished arrangement is followed by an evolved continuation. */
   endless: boolean;
   /** Continuations composed since endless mode started (0 = the original). */
@@ -45,7 +50,7 @@ interface StudioState {
 }
 
 // Settings are an editable draft; the UI composes and plays them on demand.
-export const useStudioStore = create<StudioState>()((set) => ({
+export const useStudioStore = create<StudioState>()((set, get) => ({
   settings: defaultStudioSettings,
   matches: [],
   interpretedBy: null,
@@ -62,7 +67,15 @@ export const useStudioStore = create<StudioState>()((set) => ({
   applyInterpretation: (intent, matches, provider) => set((state) => ({
     settings: applyIntent(state.settings, intent), matches, interpretedBy: provider,
   })),
-  reseed: () => set((state) => ({ settings: { ...state.settings, seed: Math.random().toString(36).slice(2, 8) } })),
+  reseed: () => set((state) => ({ settings: { ...state.settings, seed: randomSeed() } })),
+  seedLocked: false,
+  setSeedLocked: (seedLocked) => set({ seedLocked }),
+  seedPlay: () => {
+    const { settings, seedLocked } = get();
+    const seed = seedForPlay(settings.seed, seedLocked);
+    if (seed !== settings.seed) set({ settings: { ...settings, seed } });
+    return seed;
+  },
   setEndless: (endless) => set({ endless, cycle: 0 }),
   evolve: (tonic) => set((state) => ({
     settings: evolveSettings(state.settings, state.cycle + 1, tonic), cycle: state.cycle + 1,
@@ -72,5 +85,5 @@ export const useStudioStore = create<StudioState>()((set) => ({
   setMaster: (patch) => set((state) => ({ settings: withMaster(state.settings, patch) })),
   resetMaster: (field) => set((state) => ({ settings: withoutMaster(state.settings, field) })),
   resetMix: () => set((state) => ({ settings: withAutoMix(state.settings) })),
-  reset: () => set({ settings: defaultStudioSettings, matches: [], interpretedBy: null, endless: false, cycle: 0 }),
+  reset: () => set({ settings: defaultStudioSettings, matches: [], interpretedBy: null, endless: false, cycle: 0, seedLocked: false }),
 }));

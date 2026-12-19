@@ -18,7 +18,9 @@ const LOAD_ERROR = "Unable to load the audio engine. Please retry.";
 /** Play/Stop for the composed plan; changed settings can be applied while playing. */
 export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
   const { status, error: playError, plan: activePlan } = usePlayerStore();
-  const { endless, cycle, setEndless } = useStudioStore();
+  const { endless, cycle, setEndless, seedLocked, setSeedLocked, seedPlay } = useStudioStore();
+  /** The seed a Play is waiting for: the plan is recomposed from it, then played. */
+  const [pendingSeed, setPendingSeed] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const changed = plan !== null && plan !== activePlan;
@@ -40,6 +42,25 @@ export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
     };
   }, []);
 
+  useEffect(() => {
+    if (pendingSeed === null) return;
+    if (plan?.seed === pendingSeed) {
+      setPendingSeed(null);
+      void player.play(plan);
+    } else if (error) {
+      setPendingSeed(null);
+    }
+  }, [plan, pendingSeed, error]);
+
+  /** Play from a stop: a new riff unless locked. "Apply & replay" keeps the seed, so it plays exactly the edited settings. */
+  const play = () => {
+    if (!plan) return;
+    if (status === "playing") return void player.play(plan);
+    const seed = seedPlay();
+    if (seed === plan.seed) void player.play(plan);
+    else setPendingSeed(seed);
+  };
+
   const seekable = status === "playing" && activePlan?.version === 2 && currentBar !== null;
   const section = activePlan?.version === 2 && currentBar !== null
     ? activePlan.sections.find((entry) => currentBar < entry.startBar + entry.bars)
@@ -55,8 +76,8 @@ export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
         Evolve endlessly{endless && cycle > 0 ? ` · cycle ${cycle + 1} · chapter ${flowAt(cycle).chapter + 1}, ${flowAt(cycle).phase}` : ""}
       </label>
       <div className="transport">
-        <button onClick={() => { if (plan) void player.play(plan); }}
-          disabled={!ready || !plan || status === "loading" || (status === "playing" && !changed)}>
+        <button onClick={play}
+          disabled={!ready || !plan || pendingSeed !== null || status === "loading" || (status === "playing" && !changed)}>
           {!ready ? "Loading engine…" : status === "loading" ? "Starting…" : status === "playing" ? (changed ? "Apply & replay" : "Playing") : "Play"}
         </button>
         <button className="secondary" onClick={() => void player.stop()} disabled={status !== "loading" && status !== "playing" && status !== "error"}>
@@ -64,6 +85,10 @@ export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
         </button>
         {loadError && <button className="secondary" onClick={load}>Retry loading</button>}
       </div>
+      <label className="toggle">
+        <input type="checkbox" checked={seedLocked} onChange={(event) => setSeedLocked(event.target.checked)} />
+        Keep this riff{seedLocked ? "" : " (each Play makes a new one)"}
+      </label>
       <div className="transport seek-controls">
         {([-8, 8] as const).map((delta) => (
           <button key={delta} className="secondary" aria-label={delta < 0 ? "Back 8 bars" : "Forward 8 bars"}
