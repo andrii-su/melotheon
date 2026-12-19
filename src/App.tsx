@@ -3,6 +3,7 @@ import { EffectsControls } from "./components/EffectsControls";
 import { EmotionSpectrum } from "./components/EmotionSpectrum";
 import { GenreMap } from "./components/GenreMap";
 import { PromptPanel } from "./components/PromptPanel";
+import { RenderEngineStatus } from "./components/RenderEngineStatus";
 import { StudioPlayer } from "./components/StudioPlayer";
 import { Timeline } from "./components/Timeline";
 import { player } from "./services/audio/player";
@@ -56,6 +57,7 @@ export function App() {
         </div>
         <aside className="studio-side">
           <StudioPlayer plan={plan} error={error} currentBar={currentBar} />
+          <RenderEngineStatus />
         </aside>
       </div>
       <footer>

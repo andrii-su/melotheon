@@ -161,6 +161,32 @@ IndexedDB databases are origin-specific. Browser presets will not automatically
 appear in the desktop WebView. Synchronization and import/export are separate
 future capabilities.
 
+## Local AI render (companion)
+
+Rendering a draft with ACE-Step 1.5 runs on the user's own machine, never in
+the browser, a server or CI. A small Node process, the render companion
+(`companion/`, `npm run render-companion`), wraps audio.cpp:
+
+- `render-server.ts`: HTTP on `127.0.0.1:7311` only. It answers only listed
+  origins (the dev server and the Tauri app; `--allow-origin` adds more) and
+  requests carrying `X-Melotheon: 1`, so a web page cannot drive it.
+  Endpoints: `GET /health`, `POST /renders` (WAV body, options as JSON in
+  `X-Render-Options`), `GET /renders/:id` (progress, ETA), `/audio`, `/info`
+  (the sidecar JSON the Compare panel reads), `DELETE` to cancel. One render
+  at a time (409 when busy); 503 with a one-line problem when not set up.
+- `engines.ts`: `audioCppEngine` spawns audio.cpp without a shell and learns
+  this machine's speed (`secondsPerAudioSecond` in the config) for the ETA;
+  `mockEngine` returns the draft and is what tests and CI use.
+- `render-engine.ts`: presets ("Close to draft": `cover_noise_strength` 0.5;
+  "Freer": `audio_cover_strength` 0.6, route `cover-nofsq`), the argument
+  list and the config schema (`~/.melotheon/render-engine.json`).
+
+The app side is `services/models/local-render.ts` (`LocalRenderProvider`,
+behind the `RestyleProvider` contract). At startup and whenever the window
+regains focus the app asks `/health`; the "Local AI render" box shows the
+engine or a one-line install hint, with the action disabled until it is
+ready. The desktop CSP allows `connect-src http://127.0.0.1:7311`.
+
 ## Deferred decisions
 
 - LLM provider, backend hosting, authentication, and request limits.

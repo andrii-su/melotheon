@@ -16,7 +16,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Audio-to-audio spike | done; #41 closed unmerged (report stays on branch `spike/a2a`, `spikes/a2a/README.md`) |
 | Auto effects and mix | #43: effects, levels and master follow the genre path and mood per bar; manual overrides with "back to auto" |
 | Import rendered audio (A/B, export) | next |
-| Local AI render (ACE-Step via audio.cpp) | after import: adapter + Mac script, then the render UI |
+| Local AI render (ACE-Step via audio.cpp) | 1. `feat/local-render`: companion + adapter, startup detection, disabled control with install hint · 2. `feat/render-setup`: Mac setup script + docs (unverified on a Mac: the pod cannot run one) · 3. render UI |
 
 ### Rules from the owner (2026-12-19)
 
@@ -38,6 +38,12 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
   after the ACE path ships.
 
 ### Merge next (lowest risk first)
+
+- `feat/local-render`: new `companion/` folder and a status box in the
+  sidebar; independent of the Compare panel PR, either order works. Its
+  install hint names `scripts/setup-render-mac.sh` and
+  `docs/local-render.md`, which arrive with `feat/render-setup` (merge that
+  right after).
 
 1. #43 `feat/auto-mix`: playback-only. The plan schema
    gains an optional field, so stored plans stay valid. Nothing depends on it.
