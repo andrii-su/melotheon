@@ -12,8 +12,7 @@ import {
   type EffectDefaults, type EffectParams, type EffectShares, type MixerOverrides, type Strip,
 } from "./effects";
 import { emotionPresets, type EmotionPreset } from "./emotion";
-import { styleFamilies, type FamilyId } from "./genre-map";
-import { blendLevels, normalizeMix, roles, styleProfiles, type Role, type StyleMix } from "./styles";
+import { blendLevels, normalizeMix, roles, styleProfiles, type Role, type StyleId, type StyleMix } from "./styles";
 
 /** The master bus: values every instrument shares. */
 export interface MasterParams {
@@ -23,16 +22,21 @@ export interface MasterParams {
   readonly tone: number;
   /** 0–2 output gain multiplier. */
   readonly level: number;
+  /** 0–1 saturation on every instrument (most on bass and chords, least on hats). */
+  readonly drive: number;
 }
 
 /** A master that leaves the mix as it is. */
-export const neutralMaster: MasterParams = { space: 0, tone: 1, level: 1 };
+export const neutralMaster: MasterParams = { space: 0, tone: 1, level: 1, drive: 0 };
+
+const masterFields = Object.keys(neutralMaster) as (keyof MasterParams)[];
 
 /** Validates the user's master overrides; unset fields follow the music. */
 export const MasterOverridesSchema = z.strictObject({
   space: z.number().min(0).max(1).optional(),
   tone: z.number().min(0.5).max(1.5).optional(),
   level: z.number().min(0).max(2).optional(),
+  drive: z.number().min(0).max(1).optional(),
 });
 /** Only the master fields the user changed. */
 export type MasterOverrides = z.infer<typeof MasterOverridesSchema>;
@@ -74,7 +78,7 @@ export const moodProfiles: Readonly<Record<EmotionPreset, MixProfile>> = {
   angry: {
     effects: { bass: { overdrive: 0.4 }, chords: { overdrive: 0.4 }, lead: { overdrive: 0.3 } },
     levels: { kick: 1.15, snare: 1.1, pad: 0.85 },
-    master: { tone: 1.1, level: 1.05 },
+    master: { tone: 1.1, level: 1.05, drive: 0.2 },
   },
   epic: {
     effects: { pad: { atmosphere: 0.4 }, lead: { atmosphere: 0.3 }, chords: { wide: 0.3 } },
@@ -104,7 +108,7 @@ export const moodProfiles: Readonly<Record<EmotionPreset, MixProfile>> = {
   dark: {
     effects: { bass: { overdrive: 0.2 }, pad: { atmosphere: 0.4 }, chords: { tape: 0.3 } },
     levels: { hat: 0.9, bass: 1.05 },
-    master: { space: 0.2, tone: 0.75 },
+    master: { space: 0.2, tone: 0.75, drive: 0.1 },
   },
   nostalgic: {
     effects: { chords: { tape: 0.5 }, lead: { tape: 0.3 }, pad: { tape: 0.2 } },
@@ -114,21 +118,45 @@ export const moodProfiles: Readonly<Record<EmotionPreset, MixProfile>> = {
 };
 
 /**
- * The master of each genre family. A genre's own effects and levels live in
- * its style profile (`effects`, `levels`); the master comes from its family.
+ * The master of each genre: its overall sound (room, brightness, saturation),
+ * so moving along the genre path changes the timbre, not only the levels. A
+ * genre's per-instrument effects and levels live in its style profile
+ * (`effects`, `levels`).
  */
-export const familyMasters: Readonly<Record<FamilyId, Partial<MasterParams>>> = {
-  chill: { space: 0.15, tone: 0.9 },
-  electronic: { space: 0.1, tone: 1.05 },
-  hiphop: { tone: 0.95, level: 1.05 },
-  heavy: { tone: 1.1, level: 1.05 },
-  groove: { space: 0.05, tone: 1.05 },
+export const styleMasters: Readonly<Record<StyleId, Partial<MasterParams>>> = {
+  ambient: { space: 0.35, tone: 0.85 },
+  lofi: { space: 0.1, tone: 0.75, drive: 0.15 },
+  house: { space: 0.1, tone: 1.05 },
+  techno: { space: 0.15, tone: 0.95, drive: 0.2 },
+  synthwave: { space: 0.25, tone: 1.1 },
+  jazz: { space: 0.15, tone: 0.9 },
+  cinematic: { space: 0.3 },
+  dnb: { space: 0.1, tone: 1.1, drive: 0.15 },
+  metal: { tone: 1.1, level: 1.05, drive: 0.35 },
+  thrash: { tone: 1.15, level: 1.05, drive: 0.4 },
+  doom: { space: 0.15, tone: 0.8, drive: 0.45 },
+  hiphop: { tone: 0.9, level: 1.05, drive: 0.1 },
+  trap: { tone: 1.05, level: 1.05, drive: 0.2 },
+  drill: { space: 0.1, tone: 0.85, drive: 0.25 },
+  pop: { space: 0.1, tone: 1.1 },
+  deathcore: { tone: 1.05, level: 1.05, drive: 0.5 },
+  phonk: { tone: 0.85, level: 1.05, drive: 0.35 },
+  funk: { space: 0.05, tone: 1.1, drive: 0.1 },
+  reggaeton: { space: 0.05, tone: 1.05, level: 1.05 },
 };
 
 /** How much of the master's space reaches each instrument: low parts stay dry so they do not smear. */
 export const spaceSend: Readonly<Record<Role, number>> = {
   kick: 0, snare: 0.5, hat: 0.5, bass: 0, pad: 1, chords: 1, arp: 1, lead: 1,
 };
+
+/** How much of the master's drive reaches each instrument: hats and pads fizz, so they get less. */
+export const driveSend: Readonly<Record<Role, number>> = {
+  kick: 0.5, snare: 0.6, hat: 0.3, bass: 1, pad: 0.5, chords: 1, arp: 0.8, lead: 0.8,
+};
+
+/** Waveshaping (Strudel `shape`) at full drive and full send; higher values crackle. */
+export const MAX_DRIVE_SHAPE = 0.5;
 
 /** The automatic values for one instrument in one bar. */
 export interface AutoStrip {
@@ -184,7 +212,7 @@ function addShares(into: Record<string, number>, shares: EffectShares | undefine
 /** The weighted average of a master field over profiles, with neutral where a profile leaves it out. */
 function blendMaster(parts: readonly [Partial<MasterParams> | undefined, number][]): MasterParams {
   const field = (key: keyof MasterParams) => parts.reduce((sum, [master, weight]) => sum + (master?.[key] ?? neutralMaster[key]) * weight, 0);
-  return { space: field("space"), tone: field("tone"), level: field("level") };
+  return Object.fromEntries(masterFields.map((key) => [key, field(key)])) as unknown as MasterParams;
 }
 
 /** What one bar's automatic mix is computed from. */
@@ -218,7 +246,7 @@ export function autoBar({ mix, fallback, emotion, levels }: AutoBarInput): AutoB
     return [role, { volume: clamp(levels[role] * moodLevel, 0, 2), shares: audible }];
   })) as Record<Role, AutoStrip>;
   const genreMaster = genres.length > 0
-    ? blendMaster(genres.map(([style, weight]) => [familyMasters[styleFamilies[style]], weight]))
+    ? blendMaster(genres.map(([style, weight]) => [styleMasters[style], weight]))
     : neutralMaster;
   const moodMaster = blendMaster(moods.map(([mood, weight]) => [moodProfiles[mood].master, weight]));
   // Genre and mood count equally on the master.
@@ -299,10 +327,17 @@ export function mixBar(auto: AutoBar, overrides: MixerOverrides, master: MasterO
   return { strips, master: { ...auto.master, ...master } };
 }
 
-/** `effect` with the master's space and tone applied, for `role`. */
+/** `effect` with the master's space, tone and drive applied, for `role`. */
 export function withMaster(effect: EffectParams, master: MasterParams, role: Role): EffectParams {
   const space = clamp(master.space, 0, 1) * spaceSend[role];
-  return { ...effect, room: 1 - (1 - effect.room) * (1 - space), lpfScale: effect.lpfScale * master.tone };
+  const drive = clamp(master.drive, 0, 1) * driveSend[role] * MAX_DRIVE_SHAPE;
+  return {
+    ...effect,
+    room: 1 - (1 - effect.room) * (1 - space),
+    lpfScale: effect.lpfScale * master.tone,
+    // Combined like the room, so drive on top of an overdriven strip never reaches shape 1 (infinite gain).
+    shape: 1 - (1 - effect.shape) * (1 - drive),
+  };
 }
 
 /** Whether the user has set any mixer or master control by hand. */

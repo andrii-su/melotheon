@@ -170,6 +170,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     roles: { kick: 1, snare: 0.9, hat: 1, bass: 1, pad: 0.5, chords: 1, arp: 0.4, lead: 0.5 },
     timbres: timbres({ chords: tone("square", 0.005, 0.15, 0.1, 0.1, 0.7), bass: tone("sawtooth", 0.005, 0.2, 0.4, 0.05, 0.3) }),
     sounds: { kick: "RolandTR909_bd", snare: "RolandTR909_sd", hat: "RolandTR909_hh", bass: "gm_synth_bass_1", chords: "piano" },
+    effects: { chords: { preset: "wide", amount: 0.4 }, pad: { preset: "atmosphere", amount: 0.3 } },
     bassStyle: "offbeat", chordStyle: "offbeat",
   },
   techno: {
@@ -181,6 +182,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     roles: { kick: 1, snare: 0.6, hat: 1, bass: 1, pad: 0.4, chords: 0.3, arp: 1, lead: 0.2 },
     timbres: timbres({ arp: tone("sawtooth", 0.002, 0.1, 0.1, 0.05, 0.6), bass: tone("sawtooth", 0.002, 0.15, 0.3, 0.05, 0.25) }),
     sounds: { kick: "RolandTR909_bd", snare: "RolandTR909_sd", hat: "RolandTR909_hh" },
+    effects: { hat: { preset: "telephone", amount: 0.3 }, bass: { preset: "overdrive", amount: 0.3 }, arp: { preset: "atmosphere", amount: 0.3 } },
     bassStyle: "pulse", chordStyle: "stab",
   },
   synthwave: {
@@ -207,6 +209,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     roles: { kick: 0.6, snare: 0.7, hat: 1, bass: 1, pad: 0, chords: 1, arp: 0, lead: 1 },
     timbres: timbres({ chords: tone("sine", 0.01, 0.3, 0.3, 0.3, 0.6), lead: tone("triangle", 0.01, 0.2, 0.6, 0.2, 0.8) }),
     sounds: { kick: "bassdrum1", snare: "AkaiMPC60_sd", hat: "AkaiMPC60_rd", bass: "gm_acoustic_bass", chords: "piano", lead: "sax" },
+    effects: { chords: { preset: "tape", amount: 0.25 }, lead: { preset: "atmosphere", amount: 0.3 } },
     bassStyle: "walking", chordStyle: "stab",
   },
   cinematic: {
@@ -233,6 +236,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
     roles: { kick: 1, snare: 1, hat: 1, bass: 1, pad: 0.8, chords: 0.2, arp: 0.3, lead: 0.5 },
     timbres: timbres({ bass: tone("sine", 0.003, 0.3, 0.7, 0.1, 0.3), pad: tone("triangle", 0.8, 0.5, 0.8, 1.5, 0.6) }),
     sounds: { kick: "AkaiXR10_bd", snare: "AkaiXR10_sd", hat: "AkaiXR10_hh", pad: "gm_pad_warm", chords: "gm_epiano1" },
+    effects: { bass: { preset: "overdrive", amount: 0.4 }, pad: { preset: "atmosphere", amount: 0.5 } },
     bassStyle: "root", chordStyle: "sustain",
   },
   metal: {
@@ -307,6 +311,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
       kick: "AkaiMPC60_bd", snare: "AkaiMPC60_sd", hat: "AkaiMPC60_hh", bass: "gm_acoustic_bass",
       pad: "gm_string_ensemble_1", chords: "piano", lead: "sax",
     },
+    effects: { chords: { preset: "tape", amount: 0.4 }, snare: { preset: "tape", amount: 0.3 } },
     bassStyle: "root", chordStyle: "stab",
   },
   trap: {
@@ -324,6 +329,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
       pad: "gm_pad_halo", chords: "piano", arp: "gm_music_box", lead: "gm_music_box",
     },
     levels: { bass: 1.3 },
+    effects: { bass: { preset: "overdrive", amount: 0.4 }, lead: { preset: "atmosphere", amount: 0.3 } },
     bassStyle: "slide", chordStyle: "sustain",
     hatRolls: { chance: 0.35, divisions: [2, 3, 4] },
   },
@@ -341,6 +347,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
       pad: "gm_string_ensemble_1", chords: "piano", lead: "piano", arp: "gm_music_box",
     },
     levels: { bass: 1.3 },
+    effects: { bass: { preset: "overdrive", amount: 0.5 }, pad: { preset: "atmosphere", amount: 0.4 } },
     bassStyle: "slide", chordStyle: "sustain",
     hatRolls: { chance: 0.25, divisions: [3] },
   },
@@ -357,6 +364,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
       kick: "AkaiXR10_bd", snare: "AkaiXR10_sd", hat: "AkaiXR10_hh", bass: "gm_electric_bass_finger",
       pad: "gm_synth_strings_1", chords: "piano", arp: "gm_electric_guitar_clean", lead: "gm_flute",
     },
+    effects: { lead: { preset: "wide", amount: 0.4 }, chords: { preset: "wide", amount: 0.3 } },
     bassStyle: "root", chordStyle: "stab",
   },
   deathcore: {
@@ -399,6 +407,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
       pad: "gm_pad_warm", chords: "gm_epiano1", arp: "gm_agogo", lead: "gm_overdriven_guitar",
     },
     levels: { bass: 1.3, arp: 1.2 },
+    effects: { lead: { preset: "telephone", amount: 0.4 }, chords: { preset: "tape", amount: 0.5 }, bass: { preset: "overdrive", amount: 0.5 } },
     bassStyle: "slide", chordStyle: "sustain",
     hatRolls: { chance: 0.2, divisions: [2] },
   },
@@ -415,6 +424,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
       kick: "AkaiMPC60_bd", snare: "AkaiMPC60_sd", hat: "AkaiMPC60_hh", bass: "gm_electric_bass_finger",
       pad: "gm_brass_section", chords: "gm_clavinet", arp: "gm_electric_guitar_muted", lead: "gm_alto_sax",
     },
+    effects: { chords: { preset: "wide", amount: 0.3 }, lead: { preset: "wide", amount: 0.3 } },
     bassStyle: "funk", chordStyle: "stab",
   },
   reggaeton: {
@@ -430,6 +440,7 @@ export const styleProfiles: Readonly<Record<StyleId, StyleProfile>> = {
       kick: "RolandTR808_bd", snare: "RolandTR808_sd", hat: "RolandTR808_hh",
       pad: "gm_pad_warm", chords: "gm_acoustic_guitar_nylon", arp: "gm_vibraphone", lead: "gm_flute",
     },
+    effects: { lead: { preset: "wide", amount: 0.3 }, bass: { preset: "overdrive", amount: 0.2 } },
     bassStyle: "root", chordStyle: "offbeat",
   },
 };

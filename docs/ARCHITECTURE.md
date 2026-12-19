@@ -72,9 +72,11 @@ automatic and the panel marks set ones "manual ↺". Plans without a per-bar
 mix fall back to `track.effect`. Each compiled plan carries its own automatic mix and each compiled bar its
 plan index, so a queued endless chapter plays its own mix from its first note
 and a seek keeps every bar's values; only the overrides are shared.
-The master (space, tone, level) is applied per instrument rather than on a
+The master (space, tone, level, drive) is applied per instrument rather than on a
 new bus: space adds reverb send (none on kick and bass), tone scales every
-low-pass, level scales gain. `live-mix.ts` resolves the values per plan and bar (cached until the
+low-pass, level scales gain, drive adds waveshaping (`shape`, level-compensated)
+by a per-instrument send. Every genre has its own master (`styleMasters`) and
+per-instrument effects, so the timbre moves along the genre path, not only the levels. `live-mix.ts` resolves the values per plan and bar (cached until the
 overrides change); each bar of every v2 track reads its own values through Strudel `signal()` at query time (`postgain`, `room`,
 `delay`, `distort`, `shape`, `crush`, `hpf`, `phaser`, `pan`, and the bar's
 `lpf` scaled), so a change is heard at the next scheduler tick. Neutral
