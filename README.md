@@ -179,8 +179,10 @@ then run `npm run render-companion` next to the app. See
 6. **Timeline:** sections, energy and tension curves, instrument activity and
    per-bar chord, mode, style and motif changes; a playhead follows playback.
 
-Play composes the current settings; while playing, changed settings can be
-applied with Apply & replay. **−8 / +8 bars** and a click on the timeline (or
+Play composes the current settings with a **new seed**, so every Play from a
+stop brings a new riff; tick **Keep this riff** (or type a seed) to keep the
+current one. While playing, changed settings can be applied with Apply &
+replay, which keeps the seed. **−8 / +8 bars** and a click on the timeline (or
 arrow keys and Enter on it) jump within the playing arrangement: the same
 music restarts from that bar. In endless mode a jump past the end lands on
 the last bar, and the next cycle follows. The arrangement loops at the end, unless
