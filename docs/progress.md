@@ -43,8 +43,9 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
    sidebar. Its install hint names `scripts/setup-render-mac.sh` and
    `docs/local-render.md`, which arrive with `feat/render-setup` (merge that
    right after).
-2. #46 `feat/render-setup` (after #45): the Mac script, `companion/check.ts`
-   and docs; no app code.
+2. #46 `feat/render-setup` (after #45; its PR shows both commits
+   until that merges): the Mac script, `companion/check.ts` and the docs. No
+   app code changes.
 
 Lesson (2026-12-18): #38 and #40 were each green but broke `main` together
 (the genre map's family table had to name every style). When two open PRs
