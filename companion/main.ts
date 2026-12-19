@@ -37,6 +37,8 @@ server.listen(port, "127.0.0.1", async () => {
 
 async function shutdown() {
   server.close();
+  // Stop running engines first: they would otherwise outlive the companion and write into a deleted folder.
+  await server.abortAll();
   await rm(workDir, { recursive: true, force: true });
   process.exit(0);
 }

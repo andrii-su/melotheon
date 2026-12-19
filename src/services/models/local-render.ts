@@ -78,6 +78,28 @@ export class LocalRenderProvider implements RestyleProvider {
     return `The render engine answered ${response.status}.`;
   }
 
+  /** Ask the companion to stop render `id`; a companion that is gone has nothing left to stop. */
+  private async cancel(id: string): Promise<void> {
+    await this.request(`/renders/${id}`, { method: "DELETE" }).catch(() => undefined);
+  }
+
+  /**
+   * Fetch a running render's state. A companion that stopped or restarted
+   * (no answer, or the render unknown) is reported as unavailable.
+   */
+  private async poll(id: string, signal?: AbortSignal): Promise<Response> {
+    let polled: Response;
+    try {
+      polled = await this.request(`/renders/${id}`, { signal });
+    } catch (error) {
+      if (signal?.aborted) throw abortError();
+      throw new ModelUnavailableError(this.info.id, `The render engine stopped during the render. ${NOT_RUNNING_HINT} (${error instanceof Error ? error.message : String(error)})`);
+    }
+    if (polled.status === 404) throw new ModelUnavailableError(this.info.id, `The render engine restarted and lost the render. ${NOT_RUNNING_HINT}`);
+    if (!polled.ok) throw new Error(await LocalRenderProvider.failure(polled));
+    return polled;
+  }
+
   async status(signal?: AbortSignal): Promise<RestyleStatus> {
     let response: Response;
     try {
@@ -97,13 +119,18 @@ export class LocalRenderProvider implements RestyleProvider {
     const { signal, onProgress } = options;
     if (signal?.aborted) throw abortError();
     const body = { preset: options.preset, prompt: options.prompt, bpm: options.bpm, seed: options.seed ?? 42, durationSeconds: options.durationSeconds };
+    // Our own id, so a cancel that lands before the answer can still stop the render.
+    const id = crypto.randomUUID();
     let started: Response;
     try {
       started = await this.request("/renders", {
-        method: "POST", body: draft, signal, headers: { "content-type": "audio/wav", "x-render-options": JSON.stringify(body) },
+        method: "POST", body: draft, signal, headers: { "content-type": "audio/wav", "x-render-options": JSON.stringify(body), "x-render-id": id },
       });
     } catch (error) {
-      if (signal?.aborted) throw abortError();
+      if (signal?.aborted) {
+        await this.cancel(id);
+        throw abortError();
+      }
       throw new ModelUnavailableError(this.info.id, `${NOT_RUNNING_HINT} (${error instanceof Error ? error.message : String(error)})`);
     }
     if (started.status === 503) throw new ModelUnavailableError(this.info.id, await LocalRenderProvider.failure(started));
@@ -113,14 +140,13 @@ export class LocalRenderProvider implements RestyleProvider {
       while (job.state === "running") {
         onProgress?.({ fraction: job.progress, elapsedSeconds: job.elapsedSeconds, etaSeconds: job.etaSeconds });
         await sleep(this.pollMs, signal);
-        const polled = await this.request(`/renders/${job.id}`);
-        if (!polled.ok) throw new Error(await LocalRenderProvider.failure(polled));
+        const polled = await this.poll(job.id, signal);
         job = JobSchema.parse(await polled.json());
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         // Stop the engine too, not just the polling; a failure here leaves nothing to clean up in the app.
-        await this.request(`/renders/${job.id}`, { method: "DELETE" }).catch(() => undefined);
+        await this.cancel(job.id);
       }
       throw error;
     }

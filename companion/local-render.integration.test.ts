@@ -1,6 +1,5 @@
 // The app's client against the real companion server with the mock engine (CI never renders for real).
 import { mkdtemp, rm } from "node:fs/promises";
-import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LocalRenderProvider, NOT_RUNNING_HINT } from "../src/services/models/local-render";
 import { ModelUnavailableError, type RestyleProgress } from "../src/services/models/model-provider";
 import { audioCppEngine, mockEngine, type Engine } from "./engines.ts";
-import { createRenderServer } from "./render-server.ts";
+import { createRenderServer, type RenderServer } from "./render-server.ts";
 
 let workDir: string;
-let server: Server | undefined;
+let server: RenderServer | undefined;
 
 async function start(engine: Engine): Promise<LocalRenderProvider> {
   server = createRenderServer({ engine, workDir });
@@ -24,6 +23,7 @@ const options = { preset: "close", prompt: "lo-fi, calm", bpm: 80, seed: 7, dura
 
 beforeEach(async () => { workDir = await mkdtemp(join(tmpdir(), "render-client-")); });
 afterEach(async () => {
+  await server?.abortAll();
   await new Promise<void>((resolve) => server ? server.close(() => resolve()) : resolve());
   server = undefined;
   await rm(workDir, { recursive: true, force: true });
@@ -60,5 +60,20 @@ describe("LocalRenderProvider", () => {
     const nobody = new LocalRenderProvider("http://127.0.0.1:9", 20);
     expect(await nobody.status()).toEqual({ ready: false, hint: NOT_RUNNING_HINT, presets: {} });
     await expect(nobody.restyle(draft, options)).rejects.toBeInstanceOf(ModelUnavailableError);
+  });
+
+  it("reports a companion that stops mid-render as unavailable", async () => {
+    const provider = await start(mockEngine(10_000));
+    let stopped = false;
+    const running = provider.restyle(draft, {
+      ...options,
+      onProgress: () => {
+        if (stopped) return;
+        stopped = true;
+        server!.closeAllConnections();
+        server!.close();
+      },
+    });
+    await expect(running).rejects.toBeInstanceOf(ModelUnavailableError);
   });
 });

@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { audioCppEngine, mockEngine, type Engine } from "./engines.ts";
-import { createRenderServer } from "./render-server.ts";
+import { request as httpRequest } from "node:http";
+import { createRenderServer, type RenderServer } from "./render-server.ts";
 
 const APP = "http://127.0.0.1:1420";
 const options = { preset: "close", prompt: "lo-fi, calm", bpm: 80, seed: 42, durationSeconds: 8 };
@@ -14,9 +15,10 @@ const draft = new Uint8Array(1000).map((_, index) => index % 251);
 let workDir: string;
 let close: () => Promise<void>;
 let base: string;
+let server: RenderServer;
 
 async function serve(engine: Engine): Promise<void> {
-  const server = createRenderServer({ engine, workDir });
+  server = createRenderServer({ engine, workDir });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   close = () => new Promise((resolve) => server.close(() => resolve()));
@@ -104,5 +106,44 @@ describe("render companion", () => {
     const refused = await post();
     expect(refused.status).toBe(503);
     expect((await read(refused)).error).toContain("setup-render-mac.sh");
+  });
+
+  it("refuses requests addressed to another host name (DNS rebinding)", async () => {
+    await serve(mockEngine(10));
+    const port = new URL(base).port;
+    const statusFor = (host: string) => new Promise<number>((resolve, reject) => {
+      const outgoing = httpRequest({ host: "127.0.0.1", port, path: "/health", headers: { host, "x-melotheon": "1" } }, (response) => {
+        response.resume();
+        resolve(response.statusCode ?? 0);
+      });
+      outgoing.on("error", reject);
+      outgoing.end();
+    });
+    expect(await statusFor(`evil.example:${port}`)).toBe(403);
+    expect(await statusFor(`localhost:${port}`)).toBe(200);
+  });
+
+  it("starts only one of two renders posted at the same moment", async () => {
+    await serve(mockEngine(500));
+    const answers = await Promise.all([post(), post()]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([202, 409]);
+  });
+
+  it("uses the client's render id, so the client can cancel before the answer", async () => {
+    await serve(mockEngine(10_000));
+    const id = crypto.randomUUID();
+    const started = await call("/renders", { method: "POST", body: draft, headers: { "x-render-options": JSON.stringify(options), "x-render-id": id } });
+    expect((await read(started)).id).toBe(id);
+    expect((await call(`/renders/${id}`, { method: "DELETE" })).status).toBe(204);
+    await waitFor(id, "cancelled");
+    const bad = await call("/renders", { method: "POST", body: draft, headers: { "x-render-options": JSON.stringify(options), "x-render-id": "../x" } });
+    expect(bad.status).toBe(400);
+  });
+
+  it("stops running renders on shutdown", async () => {
+    await serve(mockEngine(10_000));
+    const { id } = await read(await post());
+    await server.abortAll();
+    expect((await read(await call(`/renders/${id}`))).state).toBe("cancelled");
   });
 });

@@ -2,9 +2,11 @@
  * The render companion's HTTP API. It listens on 127.0.0.1 only and answers
  * only the app's origins, with a custom header that a cross-site form or
  * image cannot send, so other web pages cannot start renders on this machine.
+ * Requests must name the loopback host, which defeats DNS rebinding.
  *
  * - `GET /health`: engine status and install hint.
- * - `POST /renders`: body = draft WAV, header `X-Render-Options` = JSON request; 202 `{ id }`.
+ * - `POST /renders`: body = draft WAV, header `X-Render-Options` = JSON request,
+ *   optional `X-Render-Id` = a UUID the client picks (so it can cancel before the answer arrives); 202 `{ id }`.
  * - `GET /renders/:id`: state, progress (0–1), ETA.
  * - `GET /renders/:id/audio`: the render (WAV); `GET /renders/:id/info`: its settings (render-info JSON).
  * - `DELETE /renders/:id`: cancel a running render, or forget a finished one.
@@ -25,6 +27,9 @@ export const defaultOrigins = ["http://127.0.0.1:1420", "http://localhost:1420",
 export const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
 /** Finished renders kept for download; older ones are deleted. */
 const KEEP_FINISHED = 3;
+/** Host names a request may address; anything else is a rebound DNS name. */
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type JobState = "running" | "done" | "failed" | "cancelled";
 
@@ -42,6 +47,14 @@ interface Job {
   log: string[];
   /** The engine's model name, for the render's info. */
   model: string;
+  /** Settles when the engine has stopped. */
+  done?: Promise<void>;
+}
+
+/** The companion server, plus a way to stop renders before exiting. */
+export interface RenderServer extends Server {
+  /** Cancel every running render and wait until their engines have stopped. */
+  abortAll(): Promise<void>;
 }
 
 /** Options for {@link createRenderServer}. */
@@ -50,6 +63,15 @@ export interface RenderServerOptions {
   /** Folder for drafts and renders; created if missing. */
   readonly workDir: string;
   readonly allowedOrigins?: readonly string[];
+}
+
+/** The host name a request addresses, or "" when its Host header is missing or malformed. */
+function hostOf(request: IncomingMessage): string {
+  try {
+    return new URL(`http://${request.headers.host ?? ""}`).hostname;
+  } catch {
+    return "";
+  }
 }
 
 class HttpError extends Error {
@@ -61,8 +83,10 @@ class HttpError extends Error {
 }
 
 /** Create (not start) the companion server. */
-export function createRenderServer({ engine, workDir, allowedOrigins = defaultOrigins }: RenderServerOptions): Server {
+export function createRenderServer({ engine, workDir, allowedOrigins = defaultOrigins }: RenderServerOptions): RenderServer {
   const jobs = new Map<string, Job>();
+  /** True while a POST is between its busy check and registering its job, so two quick POSTs cannot both start. */
+  let starting = false;
   const origins = new Set(allowedOrigins);
 
   function cors(request: IncomingMessage, response: ServerResponse): void {
@@ -70,7 +94,7 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
     if (origin && origins.has(origin)) {
       response.setHeader("Access-Control-Allow-Origin", origin);
       response.setHeader("Vary", "Origin");
-      response.setHeader("Access-Control-Allow-Headers", "content-type, x-melotheon, x-render-options");
+      response.setHeader("Access-Control-Allow-Headers", "content-type, x-melotheon, x-render-options, x-render-id");
       response.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
       response.setHeader("Access-Control-Allow-Private-Network", "true");
     }
@@ -116,7 +140,20 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
   }
 
   async function start(request: IncomingMessage): Promise<Job> {
-    if ([...jobs.values()].some((job) => job.state === "running")) throw new HttpError(409, "A render is already running; wait for it or cancel it.");
+    if (starting || [...jobs.values()].some((job) => job.state === "running")) throw new HttpError(409, "A render is already running; wait for it or cancel it.");
+    starting = true;
+    try {
+      return await startJob(request);
+    } finally {
+      starting = false;
+    }
+  }
+
+  async function startJob(request: IncomingMessage): Promise<Job> {
+    const requestedId = request.headers["x-render-id"];
+    if (requestedId !== undefined && (typeof requestedId !== "string" || !UUID.test(requestedId) || jobs.has(requestedId))) {
+      throw new HttpError(400, "X-Render-Id must be a new lowercase UUID.");
+    }
     let options: unknown;
     try {
       options = JSON.parse(String(request.headers["x-render-options"] ?? ""));
@@ -127,7 +164,7 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
     if (!parsed.success) throw new HttpError(400, `Invalid render options: ${parsed.error.issues[0]?.message}`);
     const health = await engine.health();
     if (!health.ready) throw new HttpError(503, health.problem ?? "The render engine is not ready.");
-    const id = randomUUID();
+    const id = typeof requestedId === "string" ? requestedId : randomUUID();
     const dir = join(workDir, id);
     await mkdir(dir, { recursive: true });
     try {
@@ -146,7 +183,7 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
       if (job.log.length > 40) job.log.shift();
       console.log(`[render ${id.slice(0, 8)}] ${line}`);
     };
-    engine.run(join(dir, "draft.wav"), join(dir, "render.wav"), parsed.data, job.abort.signal, log).then(
+    job.done = engine.run(join(dir, "draft.wav"), join(dir, "render.wav"), parsed.data, job.abort.signal, log).then(
       () => { job.state = "done"; },
       (error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") job.state = "cancelled";
@@ -169,6 +206,7 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (!LOOPBACK_HOSTS.has(hostOf(request))) throw new HttpError(403, "Address the render companion as 127.0.0.1 or localhost.");
     const origin = request.headers.origin;
     if (origin && !origins.has(origin)) throw new HttpError(403, "This origin may not use the render companion.");
     cors(request, response);
@@ -215,7 +253,7 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
     throw new HttpError(404, "Not found.");
   }
 
-  return createServer((request, response) => {
+  const server = createServer((request, response) => {
     handle(request, response).catch((error: unknown) => {
       const status = error instanceof HttpError ? error.status : 500;
       if (status === 500) console.error(error);
@@ -225,4 +263,12 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
       else response.end();
     });
   });
+
+  async function abortAll(): Promise<void> {
+    const running = [...jobs.values()].filter((job) => job.state === "running");
+    for (const job of running) job.abort.abort();
+    await Promise.all(running.map((job) => job.done?.catch(() => undefined)));
+  }
+
+  return Object.assign(server, { abortAll });
 }

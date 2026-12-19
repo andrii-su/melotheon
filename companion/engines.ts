@@ -5,7 +5,7 @@
  */
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
-import { access, copyFile, readFile, writeFile } from "node:fs/promises";
+import { access, copyFile, readFile, rename, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { EngineConfigSchema, engineArgs, estimateSeconds, refineRate, type EngineConfig, type RenderRequest } from "./render-engine.ts";
 
@@ -28,6 +28,9 @@ export interface Engine {
   estimate(durationSeconds: number): Promise<number>;
   run(input: string, output: string, request: RenderRequest, signal: AbortSignal, log: (line: string) => void): Promise<void>;
 }
+
+/** How long a cancelled engine gets to exit before it is killed. */
+const KILL_AFTER_MS = 5000;
 
 const abortError = () => new DOMException("Render cancelled", "AbortError");
 
@@ -85,13 +88,19 @@ export function audioCppEngine(configPath: string): Engine {
       await new Promise<void>((resolve, reject) => {
         // No shell: the prompt and paths are single arguments.
         const child = spawn(config.binary, engineArgs(config, request, input, output), { stdio: ["ignore", "pipe", "pipe"] });
-        const onAbort = () => child.kill("SIGTERM");
+        let killTimer: ReturnType<typeof setTimeout> | undefined;
+        // SIGTERM first; SIGKILL if the engine has not exited a few seconds later.
+        const onAbort = () => {
+          child.kill("SIGTERM");
+          killTimer = setTimeout(() => child.kill("SIGKILL"), KILL_AFTER_MS);
+        };
         signal.addEventListener("abort", onAbort, { once: true });
         const forward = (chunk: Buffer) => chunk.toString("utf8").split(/\r?\n/).filter(Boolean).forEach(log);
         child.stdout.on("data", forward);
         child.stderr.on("data", forward);
         child.on("error", (error) => { signal.removeEventListener("abort", onAbort); reject(error); });
         child.on("close", (code, killedBy) => {
+          clearTimeout(killTimer);
           signal.removeEventListener("abort", onAbort);
           if (signal.aborted) reject(abortError());
           else if (code === 0) resolve();
@@ -100,7 +109,14 @@ export function audioCppEngine(configPath: string): Engine {
       });
       // Learn this machine's speed, so the next estimate is closer.
       const rate = refineRate(config.secondsPerAudioSecond, (Date.now() - started) / 1000, request.durationSeconds);
-      await writeFile(configPath, `${JSON.stringify({ ...config, secondsPerAudioSecond: Math.round(rate * 100) / 100 }, null, 2)}\n`);
+      // The render is done either way; a config we cannot write only costs a less exact next estimate.
+      try {
+        const temporary = `${configPath}.${process.pid}.tmp`;
+        await writeFile(temporary, `${JSON.stringify({ ...config, secondsPerAudioSecond: Math.round(rate * 100) / 100 }, null, 2)}\n`);
+        await rename(temporary, configPath);
+      } catch (error) {
+        log(`could not save the measured speed to ${configPath}: ${error instanceof Error ? error.message : String(error)}`);
+      }
     },
   };
 }
