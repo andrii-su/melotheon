@@ -175,7 +175,10 @@ any render engine exists:
   so the first note is kept; blocks recorded while samples load are dropped
   (minus a 0.3 s lead-in) and up to 1 s of leading silence is trimmed. A
   quantum whose input has no active source is recorded as silence, or quiet
-  stretches would vanish. Stopping or restarting playback elsewhere aborts
+  stretches would vanish. The take ends after the plan's length in recorded
+  samples, not wall time: the audio clock can lag the wall clock (measured
+  4.62 s per 5 s in headless Chromium), which cut the end off. Stopping or
+  restarting playback elsewhere aborts
   the recording; A/B play is disabled while it runs. Endless mode must be off, or the next chapter would leak into the
   recording. "Download WAV" encodes 16-bit PCM (`wav.ts`).
 - **Render (B):** drop or choose a WAV, MP3 or FLAC, optionally with a

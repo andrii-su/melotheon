@@ -39,13 +39,20 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw aborted();
 }
 
+/** Give up when the recorder has received nothing for this long. */
+const STALL_MS = 3000;
+
 /**
- * Wait `seconds`, reporting progress; reject on abort, or when `interrupted()`
- * turns true (someone else stopped or restarted playback).
+ * Wait until `done()` reaches 1, reporting progress; reject on abort, when
+ * `interrupted()` turns true (someone else stopped or restarted playback), or
+ * when progress stalls. Progress is counted in recorded samples, not wall
+ * time: the audio clock can run slower than the wall clock (a busy machine,
+ * or a browser without an audio device), and the music follows the audio clock.
  */
-function waitWhileRecording(seconds: number, signal: AbortSignal | undefined, onProgress: ((fraction: number) => void) | undefined, interrupted: () => boolean): Promise<void> {
+function waitWhileRecording(done: () => number, signal: AbortSignal | undefined, onProgress: ((fraction: number) => void) | undefined, interrupted: () => boolean): Promise<void> {
   return new Promise((resolve, reject) => {
-    const started = performance.now();
+    let last = -1;
+    let lastChange = performance.now();
     const finish = (error?: Error) => {
       clearInterval(tick);
       signal?.removeEventListener("abort", onAbort);
@@ -53,8 +60,10 @@ function waitWhileRecording(seconds: number, signal: AbortSignal | undefined, on
     };
     const onAbort = () => finish(aborted());
     const tick = setInterval(() => {
-      const fraction = (performance.now() - started) / 1000 / seconds;
-      if (interrupted()) finish(new Error("Playback was stopped or restarted during recording; record again."));
+      const fraction = done();
+      if (fraction !== last) { last = fraction; lastChange = performance.now(); }
+      if (performance.now() - lastChange > STALL_MS) finish(new Error("The recorder stopped receiving audio; record again."));
+      else if (interrupted()) finish(new Error("Playback was stopped or restarted during recording; record again."));
       else if (fraction >= 1) finish();
       else onProgress?.(fraction);
     }, 100);
@@ -88,7 +97,12 @@ export async function recordDraft(plan: MusicPlanV2, options: RecordOptions = {}
   // A worklet only runs while connected towards the destination; this path is silent.
   const mute = new GainNode(context, { gain: 0 });
   const blocks: Float32Array[][] = [];
-  recorder.port.onmessage = (event: MessageEvent<Float32Array[]>) => { blocks.push(event.data); };
+  let totalSamples = 0;
+  recorder.port.onmessage = (event: MessageEvent<Float32Array[]>) => {
+    blocks.push(event.data);
+    totalSamples += event.data[0]?.length ?? 0;
+  };
+  const targetSamples = Math.round(((plan.bars * 240) / plan.bpm + tailSeconds) * context.sampleRate);
   node.connect(recorder);
   recorder.connect(mute).connect(context.destination);
   let revision: number | null = null;
@@ -105,7 +119,8 @@ export async function recordDraft(plan: MusicPlanV2, options: RecordOptions = {}
     throwIfAborted(signal);
     // Sample loading before the start can take seconds; drop what was recorded then, minus a short lead-in.
     firstBlock = Math.max(0, blocks.length - Math.ceil((LEAD_IN_SECONDS * context.sampleRate) / 128));
-    await waitWhileRecording((plan.bars * 240) / plan.bpm + tailSeconds, signal, onProgress, () => player.revision !== revision);
+    const samplesBefore = blocks.slice(0, firstBlock).reduce((sum, block) => sum + (block[0]?.length ?? 0), 0);
+    await waitWhileRecording(() => Math.min(1, (totalSamples - samplesBefore) / targetSamples), signal, onProgress, () => player.revision !== revision);
   } finally {
     recorder.port.postMessage("stop");
     node.disconnect(recorder);
@@ -115,9 +130,10 @@ export async function recordDraft(plan: MusicPlanV2, options: RecordOptions = {}
     if (revision === null || player.revision === revision) await player.stop();
   }
   const recorded = blocks.slice(firstBlock);
+  const channels = concatBlocks(recorded, 2).map((channel) => channel.slice(0, targetSamples));
   if (recorded.length === 0) throw new Error("Nothing was recorded; the browser did not run the audio recorder.");
   return {
-    channels: trimLeadingSilence(concatBlocks(recorded, 2), Math.round(MAX_TRIM_SECONDS * context.sampleRate)),
+    channels: trimLeadingSilence(channels, Math.round(MAX_TRIM_SECONDS * context.sampleRate)),
     sampleRate: context.sampleRate,
   };
 }
