@@ -5,6 +5,7 @@ Agent notes. Product overview in `README.md`, design in `docs/ARCHITECTURE.md`, 
 ## Setup and checks
 
 - Fresh worktree: `npm ci`.
+- `Makefile` (`make setup|dev|doctor`) only calls npm scripts and the setup script; the pod has no `make`, so CI checks it with `make -n`.
 - Checks: `npm run typecheck`, `npm test` (vitest). `npm run build` runs typecheck and `vite build`.
 - Desktop (`src-tauri/`, Tauri 2): `npm run desktop:build` compiles Rust; heavy, do not run it in the agent pod.
 

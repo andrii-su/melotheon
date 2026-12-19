@@ -42,6 +42,11 @@ npm run dev
 Open http://127.0.0.1:1420 and press Play in the demo player. Press Stop
 to silence the loop. Web development does not require Rust or Tauri.
 
+On a Mac with local AI rendering: `make setup` installs everything (npm
+packages and the render engine, resumable; `MODEL=bf16` picks the larger
+weights), `make dev` runs the app with the render companion, and `make
+doctor` checks local rendering. Step by step: [docs/try-ai-render.md](docs/try-ai-render.md).
+
 ```bash
 npm test            # MusicPlan and player-state tests
 npm run typecheck   # Frontend and build configuration types
