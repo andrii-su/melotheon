@@ -98,7 +98,7 @@ function InfoList({ info }: { info: RenderInfo }) {
  * same position, and see how closely the render follows the draft.
  */
 export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
-  const { draft, render, similarity, setDraft, setRender, setRenderInfo, setSimilarity } = useCompareStore();
+  const { draft, render, similarity, rendering, setDraft, setRender, setRenderInfo, setSimilarity } = useCompareStore();
   const endless = useStudioStore((state) => state.endless);
   const [recording, setRecording] = useState<{ progress: number; abort: AbortController } | null>(null);
   const [measuring, setMeasuring] = useState(false);
@@ -178,7 +178,7 @@ export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
     setMessage(null);
     try {
       const audio = await recordDraft(plan, { signal: abort.signal, onProgress: (progress) => setRecording({ progress, abort }) });
-      setDraft({ audio: recordedToBuffer(audio), title: plan.title, bpm: plan.bpm });
+      setDraft({ audio: recordedToBuffer(audio), title: plan.title, bpm: plan.bpm, plan });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         setMessage(error instanceof Error ? error.message : "The draft could not be recorded.");
@@ -241,6 +241,10 @@ export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
   function onDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setDragging(false);
+    if (rendering) {
+      setMessage("Wait for the AI render to finish, or cancel it, before importing.");
+      return;
+    }
     void importFiles([...event.dataTransfer.files]);
   }
 
@@ -272,7 +276,7 @@ export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
                 <button type="button" className="chip-button" onClick={() => recording.abort.abort()}>Cancel</button>
               </>
             ) : (
-              <button type="button" className="chip-button" disabled={!plan || endless} onClick={() => void record()}>
+              <button type="button" className="chip-button" disabled={!plan || endless || rendering} onClick={() => void record()}>
                 {draft ? "Record again" : "Record draft"}
               </button>
             )}
@@ -300,7 +304,7 @@ export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
             </>
           ) : <p className="compare-meta">Drop a WAV, MP3 or FLAC here (and its .json), or choose files.</p>}
           <div className="compare-actions">
-            <button type="button" className="chip-button" onClick={() => fileInput.current?.click()}>Choose files</button>
+            <button type="button" className="chip-button" disabled={rendering} onClick={() => fileInput.current?.click()}>Choose files</button>
             <input ref={fileInput} type="file" hidden multiple accept=".wav,.mp3,.flac,.json,audio/wav,audio/mpeg,audio/flac,application/json"
               aria-label="Import a rendered track" onChange={(event) => {
                 void importFiles([...(event.target.files ?? [])]);

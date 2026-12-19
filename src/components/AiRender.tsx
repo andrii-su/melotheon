@@ -35,10 +35,12 @@ function slug(title: string): string {
  * The result becomes track B, so A/B, similarity and download apply to it.
  */
 export function AiRender({ plan, provider, status, busy }: AiRenderProps) {
-  const { draft, setRender } = useCompareStore();
+  const { draft, setRender, setRendering } = useCompareStore();
   const presets = Object.entries(status?.presets ?? {});
   const [preset, setPreset] = useState("close");
-  const suggested = plan ? renderPrompt(plan) : "";
+  // Describe the recorded take; before there is one, the composition.
+  const source = draft?.plan ?? plan;
+  const suggested = source ? renderPrompt(source) : "";
   const [prompt, setPrompt] = useState(suggested);
   const [edited, setEdited] = useState(false);
   const [seed, setSeed] = useState(42);
@@ -61,6 +63,7 @@ export function AiRender({ plan, provider, status, busy }: AiRenderProps) {
     const abort = new AbortController();
     running.current = abort;
     setJob({ abort, progress: null });
+    setRendering(true);
     setMessage(null);
     try {
       const input = await toSampleRate(draft.audio, ENGINE_RATE);
@@ -73,13 +76,21 @@ export function AiRender({ plan, provider, status, busy }: AiRenderProps) {
       const file = new File([result.audio], `${slug(draft.title)}-${slug(presetLabel)}-${seed}.wav`, { type: "audio/wav" });
       const parsed = result.info === null ? null : parseRenderInfo(JSON.stringify(result.info));
       const info: RenderInfo = { ...(parsed && "info" in parsed ? parsed.info : {}), draft: { title: draft.title, bpm: draft.bpm } };
-      setRender({ audio: await decodeAudioFile(file), file, info });
+      const audio = await decodeAudioFile(file);
+      if (abort.signal.aborted) return;
+      // Recording is locked during a render, but never pair a render with a draft it was not made from.
+      if (useCompareStore.getState().draft !== draft) {
+        setMessage("The draft changed during the render; render again.");
+        return;
+      }
+      setRender({ audio, file, info });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         setMessage(error instanceof Error ? error.message : "The render failed.");
       }
     } finally {
       running.current = null;
+      setRendering(false);
       setJob(null);
     }
   }
@@ -93,11 +104,14 @@ export function AiRender({ plan, provider, status, busy }: AiRenderProps) {
             disabled={Boolean(job)} onClick={() => setPreset(id)}>{label}</button>
         ))}
       </div>
-      <label className="ai-render-prompt">
-        <span>Prompt {edited && <button type="button" className="text-button" onClick={() => setEdited(false)}>↺ from the draft</button>}</span>
-        <textarea rows={2} value={prompt} maxLength={2000} disabled={Boolean(job)}
+      <div className="ai-render-prompt">
+        <span>
+          <label htmlFor="ai-render-prompt">Prompt</label>
+          {edited && <button type="button" className="text-button" onClick={() => setEdited(false)}>↺ from the draft</button>}
+        </span>
+        <textarea id="ai-render-prompt" rows={2} value={prompt} maxLength={2000} disabled={Boolean(job)}
           onChange={(event) => { setPrompt(event.target.value); setEdited(true); }} />
-      </label>
+      </div>
       <div className="ai-render-row">
         <label className="ai-render-seed">
           <span>Seed</span>
