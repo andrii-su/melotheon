@@ -220,7 +220,8 @@ export function RenderCompare({ plan }: RenderCompareProps) {
     // One thing plays at a time: the live draft stops while A/B plays.
     if (usePlayerStore.getState().status === "playing") await livePlayer.stop();
     await player.play();
-    setPlaying(true);
+    // A newer load or pause may have overtaken this play.
+    setPlaying(player.playing);
   }
 
   function choose(next: AbSide) {

@@ -94,8 +94,12 @@ export async function recordDraft(plan: MusicPlanV2, options: RecordOptions = {}
   let revision: number | null = null;
   let firstBlock = 0;
   try {
-    await player.play(plan, 0);
+    // The revision changes when play() is called, so take it before awaiting:
+    // a play started elsewhere during sample loading must not be adopted.
+    const starting = player.play(plan, 0);
     revision = player.revision;
+    await starting;
+    if (player.revision !== revision) throw new Error("Playback was restarted while the draft was starting; record again.");
     const { status, error } = usePlayerStore.getState();
     if (status !== "playing") throw new Error(error ?? "Playback did not start.");
     throwIfAborted(signal);
