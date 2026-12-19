@@ -32,7 +32,7 @@ IndexedDB persistence is still a contract.
 
 ## Run the Web scaffold
 
-Install Node.js 22.12+ (22.x) or Node.js 24+ and npm, then run:
+Install Node.js 22.18+ (22.x) or Node.js 24+ and npm, then run:
 
 ```bash
 npm install
