@@ -33,6 +33,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 let registered: Promise<void> | undefined;
 
+/**
+ * Sounds that failed or timed out in this page session. They are not tried
+ * again until the page reloads: `@strudel/soundfonts` never settles when a
+ * soundfont zone does not decode, and caches that promise, so every later
+ * play would wait out the full timeout again before falling back to synth.
+ */
+const unavailable = new Set<SoundId>();
+
 /** Register soundfont names and fetch the sample maps once; failed maps are retried on the next call. */
 function registerSources(): Promise<void> {
   registered ??= (async () => {
@@ -71,7 +79,7 @@ async function preload(sound: CompiledSound): Promise<void> {
 export async function loadSounds(plan: CompiledPlan): Promise<ReadonlySet<SoundId>> {
   const wanted = new Map<SoundId, CompiledSound>();
   for (const track of plan.tracks) {
-    if (!("sound" in track) || track.sound === undefined) continue;
+    if (!("sound" in track) || track.sound === undefined || unavailable.has(track.sound.name)) continue;
     const previous = wanted.get(track.sound.name);
     wanted.set(track.sound.name, previous
       ? { ...previous, pitches: [...new Set([...previous.pitches, ...track.sound.pitches])] }
@@ -85,7 +93,8 @@ export async function loadSounds(plan: CompiledPlan): Promise<ReadonlySet<SoundI
       await withTimeout(preload(sound), LOAD_TIMEOUT_MS);
       ready.add(sound.name);
     } catch (error) {
-      console.warn(`[melotheon] ${sound.name} unavailable, using synth:`, error);
+      unavailable.add(sound.name);
+      console.warn(`[melotheon] ${sound.name} unavailable, using synth until the page reloads:`, error);
     }
   }));
   return ready;
