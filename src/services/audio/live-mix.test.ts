@@ -80,7 +80,7 @@ it("applies the master level, space and tone, and a muted strip stays silent", (
   expect(liveCutoff("lead", 1000)).toBe(500);
 });
 
-it("plays the master drive as level-compensated waveshaping", () => {
+it("plays the master drive as waveshaping and takes back its small-signal boost", () => {
   setMixOverrides({}, { drive: 1 });
   const bass = liveControls("bass", 0.5);
   // Full drive reaches the bass at shape 0.5: postgain takes back its (1 + 0.5) / (1 - 0.5) boost.

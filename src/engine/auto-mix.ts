@@ -22,7 +22,7 @@ export interface MasterParams {
   readonly tone: number;
   /** 0–2 output gain multiplier. */
   readonly level: number;
-  /** 0–1 saturation on every instrument (most on bass and chords, least on hats). */
+  /** 0–1 saturation on every instrument (most on bass and chords, least on hats); like the presets, its small-signal boost is taken back, so loud notes get slightly quieter. */
   readonly drive: number;
 }
 
