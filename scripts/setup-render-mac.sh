@@ -76,6 +76,7 @@ echo "platform $PLATFORM, Node.js $(node --version)"
 
 # The download table, as tab-separated fields, from companion/render-assets.ts.
 manifest() {
+  # shellcheck disable=SC2016 # JavaScript, not shell
   node --input-type=module -e '
     const [, file, kind, key] = process.argv;
     const assets = await import(file);
@@ -199,7 +200,7 @@ printf "%s\n" "$version" | sed -n 1,3p
 if [ "$BACKEND" != cpu ]; then
   devices=$("$BINARY" --list-devices 2>&1) || fail "audiocpp_cli --list-devices failed: $devices"
   printf "%s\n" "$devices" | sed -n 1,5p
-  echo "$devices" | grep -qi "$BACKEND" || echo "warning: --list-devices does not mention $BACKEND; rendering may fall back to the CPU."
+  grep -qi "$BACKEND" <<< "$devices" || echo "warning: --list-devices does not mention $BACKEND; rendering may fall back to the CPU."
 fi
 
 step "$MODEL_NAME weights ($(human_gb "$MODEL_BYTES"), once)"
@@ -208,6 +209,7 @@ fetch "$MODEL_URL" "$MODEL" "$MODEL_SHA256" "$MODEL_BYTES"
 step "Config: $CONFIG"
 mkdir -p "$(dirname "$CONFIG")"
 # node writes the JSON, so paths with spaces or quotes stay valid.
+# shellcheck disable=SC2016 # JavaScript, not shell
 BINARY=$BINARY MODEL=$MODEL BACKEND=$BACKEND MODEL_NAME=$MODEL_NAME CONFIG=$CONFIG node -e '
   const { readFileSync, writeFileSync } = require("node:fs");
   const { BINARY: binary, MODEL: model, BACKEND: backend, MODEL_NAME: modelName, CONFIG: path } = process.env;

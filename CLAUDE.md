@@ -22,6 +22,7 @@ Agent notes. Product overview in `README.md`, design in `docs/ARCHITECTURE.md`, 
 - Do not add VCSL sounds whose GitHub path contains a comma (all VCSL snares and shakers): Chrome rejects the duplicated `Content-Disposition` header GitHub sends and the track falls back to synth. Catalogue gains were measured in headless Chromium against the synth voice (see `instruments.ts`); re-measure when adding sounds.
 - Render companion (`companion/`, Node, run with `node companion/main.ts`): plain TypeScript run by Node's type stripping, so only erasable syntax (no parameter properties or enums) and `.ts` import suffixes; it is typechecked by `tsconfig.node.json`. Never run real renders in the pod or CI; use `--mock` (`node companion/main.ts --mock --allow-origin http://127.0.0.1:<vite port>`) to test the app against it.
 - Keep npm's cache in `/workspace`: `export npm_config_cache=/workspace/.npm-cache` (home has little free space).
+- `scripts/setup-render-mac.sh` must run on macOS bash 3.2 (no associative arrays, `mapfile`, `${x,,}`). Lint with `uvx --from shellcheck-py shellcheck scripts/setup-render-mac.sh`; `companion/setup-script.test.ts` runs it end to end on Linux (shims for uname/sysctl/shasum/xattr, `MELOTHEON_RENDER_ASSETS` pointing at `file://` downloads, a fake engine). `--dry-run --platform darwin-arm64` shows the plan on any system.
 
 ## CI security
 
