@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { tempoLabel } from "../domain/tempo";
 import type { MusicPlanV2 } from "../domain/music-plan";
 import { flowAt } from "../engine/flow";
 import { player } from "../services/audio/player";
@@ -49,7 +50,7 @@ export function StudioPlayer({ plan, error, currentBar }: StudioPlayerProps) {
     <section className="demo-player" aria-labelledby="player-title">
       <p className="eyebrow">Listen</p>
       <h2 id="player-title">{plan?.title ?? "Nothing to play yet"}</h2>
-      {plan && <p>{plan.bpm} BPM · {plan.key} · {plan.bars} bars · {plan.tracks.length} instruments · {endless ? "evolves at the end" : "loops at the end"}</p>}
+      {plan && <p>{tempoLabel(plan)} · {plan.key} · {plan.bars} bars · {plan.tracks.length} instruments · {endless ? "evolves at the end" : "loops at the end"}</p>}
       <label className="toggle">
         <input type="checkbox" checked={endless} onChange={(event) => setEndless(event.target.checked)} />
         Evolve endlessly{endless && cycle > 0 ? ` · cycle ${cycle + 1} · chapter ${flowAt(cycle).chapter + 1}, ${flowAt(cycle).phase}` : ""}

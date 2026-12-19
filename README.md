@@ -166,8 +166,8 @@ then run `npm run render-companion` next to the app. See
 3. **Emotion spectrum:** drag the start (S) and end (E) points on the
    valence/arousal pad, adjust tension, brightness and density, and choose
    the journey (hold, glide, rise to a climax, swing, go and come back).
-4. **Arrangement:** length in bars, tempo (auto from style and emotion, or
-   fixed), volume, seed and **New variation**, and per-instrument emphasis
+4. **Arrangement:** length in bars, tempo (auto: follows the genre path and
+   mood bar by bar, e.g. 74 → 128 BPM from lo-fi to house; or fixed), volume, seed and **New variation**, and per-instrument emphasis
    (auto → more → off).
 5. **Effects and mix:** per instrument an effect preset (Dry, Atmosphere,
    Overdrive, Lo-fi tape, Telephone, Wide) with an amount, volume, mute and

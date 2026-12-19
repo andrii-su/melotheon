@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import type { MusicPlanV2 } from "../domain/music-plan";
+import { planSeconds } from "../domain/tempo";
 import type { RestyleProvider, RestyleStatus } from "../services/models/model-provider";
 import { AiRender } from "./AiRender";
 import { parseRenderInfo, type RenderInfo } from "../domain/render-info";
@@ -289,7 +290,7 @@ export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
           </div>
           {endless && <p className="control-hint">Turn off endless mode to record one pass of the draft.</p>}
           {!recording && plan && !endless && (
-            <p className="control-hint">Plays the whole draft once in real time ({formatTime((plan.bars * 240) / plan.bpm)}).</p>
+            <p className="control-hint">Plays the whole draft once in real time ({formatTime(planSeconds(plan))}).</p>
           )}
         </article>
         <article className={dragging ? "compare-track dropzone dragging" : "compare-track dropzone"} aria-labelledby="compare-render-title"
