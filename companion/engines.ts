@@ -4,10 +4,10 @@
  * and CI (rendering never runs in CI).
  */
 import { spawn } from "node:child_process";
-import { copyFile, rename, stat, writeFile } from "node:fs/promises";
+import { copyFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { checkBinaryRuns, checkFiles, DOCTOR_COMMAND, loadConfig, type CheckResult, type Runner } from "./doctor-checks.ts";
-import { engineArgs, estimateSeconds, refineRate, type EngineConfig, type RenderRequest } from "./render-engine.ts";
+import { engineArgs, estimateSeconds, readEngineConfig, refineRate, writeJsonAtomic, type EngineConfig, type RenderRequest } from "./render-engine.ts";
 
 /** Whether the engine can render, and what to show the user if not. */
 export interface EngineHealth {
@@ -121,9 +121,11 @@ export function audioCppEngine(configPath: string, run?: Runner): Engine {
       const rate = refineRate(config.secondsPerAudioSecond, (Date.now() - started) / 1000, request.durationSeconds);
       // The render is done either way; a config we cannot write only costs a less exact next estimate.
       try {
-        const temporary = `${configPath}.${process.pid}.tmp`;
-        await writeFile(temporary, `${JSON.stringify({ ...config, secondsPerAudioSecond: Math.round(rate * 100) / 100 }, null, 2)}\n`);
-        await rename(temporary, configPath);
+        // Re-read: the weights may have been switched during the render, and the speed belongs to the old ones.
+        const current = await readEngineConfig(configPath);
+        if (current && current.model === config.model && current.backend === config.backend) {
+          await writeJsonAtomic(configPath, { ...current, secondsPerAudioSecond: Math.round(rate * 100) / 100 });
+        }
       } catch (error) {
         log(`could not save the measured speed to ${configPath}: ${error instanceof Error ? error.message : String(error)}`);
       }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchModels, formatGb, saveModelChoice, speedLabel, type ModelChoice, type ModelsReport } from "../services/models/render-models";
 import { CopyCommand } from "./CopyCommand";
 
@@ -6,6 +6,8 @@ interface RenderModelSettingsProps {
   /** Any value that changes when the engine may have changed (its status): the report is read again. */
   readonly refreshKey: unknown;
 }
+
+const sameChoice = (a: ModelChoice, b: ModelChoice) => a.model === b.model && a.memoryBudgetGb === b.memoryBudgetGb;
 
 /** Smallest memory budget offered (GB), matching the companion's limit. */
 const MIN_BUDGET_GB = 4;
@@ -22,33 +24,50 @@ export function RenderModelSettings({ refreshKey }: RenderModelSettingsProps) {
   const [draft, setDraft] = useState<ModelChoice | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Numbers each request, so an older answer arriving late never replaces a newer one. */
+  const latest = useRef(0);
+
+  /** Show `next`; the draft follows the saved choice unless the user has changed it. */
+  const shown = useRef<ModelsReport | null>(null);
+  function apply(next: ModelsReport) {
+    const previous = shown.current;
+    shown.current = next;
+    setReport(next);
+    setDraft((draftNow) => draftNow === null || (previous !== null && sameChoice(draftNow, previous.choice)) ? next.choice : draftNow);
+  }
 
   useEffect(() => {
     const abort = new AbortController();
+    const request = ++latest.current;
     fetchModels(abort.signal).then(
-      (next) => {
-        setReport(next);
-        setDraft((previous) => previous ?? next.choice);
-      },
+      (next) => { if (request === latest.current) apply(next); },
       // Not running (or a companion without settings): the section stays hidden.
-      () => { if (!abort.signal.aborted) setReport(null); },
+      () => {
+        if (request !== latest.current) return;
+        shown.current = null;
+        setReport(null);
+      },
     );
     return () => abort.abort();
   }, [refreshKey]);
 
   if (!report || !draft) return null;
   const active = report.models.find((option) => option.id === report.active);
-  const changed = draft.model !== report.choice.model || draft.memoryBudgetGb !== report.choice.memoryBudgetGb || !report.saved;
+  const changed = !sameChoice(draft, report.choice) || !report.saved;
 
   async function save(choice: ModelChoice) {
     setSaving(true);
     setError(null);
+    const request = ++latest.current;
     try {
       const next = await saveModelChoice(choice);
-      setReport(next);
-      setDraft(next.choice);
+      if (request === latest.current) {
+        shown.current = next;
+        setReport(next);
+        setDraft(next.choice);
+      }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The choice could not be saved.");
+      if (request === latest.current) setError(failure instanceof Error ? failure.message : "The choice could not be saved.");
     } finally {
       setSaving(false);
     }

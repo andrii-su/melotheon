@@ -93,7 +93,7 @@ manifest() {
       if (!build) { console.error(`no audio.cpp build for ${key}`); process.exit(1); }
       console.log([assets.AUDIO_CPP_TAG, `${assets.AUDIO_CPP_RELEASE_URL}/${build.asset}`, build.asset, build.sha256, build.bytes, build.backend].join("\t"));
     } else {
-      const model = assets.models[key];
+      const model = Object.hasOwn(assets.models, key) ? assets.models[key] : undefined;
       if (!model) { console.error(`unknown model ${key}; choose one of: ${Object.keys(assets.models).join(", ")}`); process.exit(1); }
       console.log([model.url, model.file, model.sha256, model.bytes, model.label, model.minMemoryGb].join("\t"));
     }' "${MELOTHEON_RENDER_ASSETS:-$HERE/companion/render-assets.ts}" "$1" "$2"

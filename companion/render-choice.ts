@@ -4,12 +4,12 @@
  * downloads the chosen weights. The choice lives in `render-choice.json` next
  * to the engine config, so it exists before setup has run.
  */
-import { readFile, stat, writeFile, mkdir } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { totalmem } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { modelIds, models, type ModelId } from "./render-assets.ts";
-import { EngineConfigSchema, type EngineConfig } from "./render-engine.ts";
+import { readEngineConfig, writeJsonAtomic, type EngineConfig } from "./render-engine.ts";
 
 /** Smallest and largest memory budget the settings accept (GB). */
 export const MIN_BUDGET_GB = 4;
@@ -114,9 +114,16 @@ export async function readChoice(path: string): Promise<RenderChoice | null> {
   return parsed.success ? parsed.data : null;
 }
 
-async function hasSize(path: string, bytes: number): Promise<boolean> {
+/**
+ * Whether the weights at `path` were downloaded and verified by the setup
+ * script: the published size, and its `.verified` stamp naming the published
+ * sha256 and written after the file (the same test the script uses to skip).
+ */
+async function isVerified(path: string, id: ModelId): Promise<boolean> {
   try {
-    return (await stat(path)).size === bytes;
+    const [file, stamp] = await Promise.all([stat(path), stat(`${path}.verified`)]);
+    const digest = (await readFile(`${path}.verified`, "utf8")).trim();
+    return file.size === models[id].bytes && digest === models[id].sha256 && stamp.mtimeMs >= file.mtimeMs;
   } catch {
     return false;
   }
@@ -134,30 +141,27 @@ function activeModel(config: EngineConfig | null): ModelId | null {
  * Saving a choice whose weights are downloaded switches the engine to them.
  */
 export function fileModelSettings(configPath: string, cacheDir: string, memoryBytes: () => number = totalmem): ModelSettings {
-  async function config(): Promise<EngineConfig | null> {
-    const parsed = EngineConfigSchema.safeParse(await readJson(configPath));
-    return parsed.success ? parsed.data : null;
-  }
+  const config = () => readEngineConfig(configPath);
   const weightsDir = (current: EngineConfig | null) => current ? dirname(current.model) : cacheDir;
 
   async function report(): Promise<ModelsReport> {
     const current = await config();
     const dir = weightsDir(current);
     const downloaded = new Set<ModelId>();
-    for (const id of modelIds) if (await hasSize(join(dir, models[id].file), models[id].bytes)) downloaded.add(id);
+    for (const id of modelIds) if (await isVerified(join(dir, models[id].file), id)) downloaded.add(id);
     return buildReport({ memoryGb: Math.round(memoryBytes() / 1024 ** 3), saved: await readChoice(choicePath(configPath)), active: activeModel(current), downloaded });
   }
 
   async function save(choice: RenderChoice): Promise<ModelsReport> {
     await mkdir(dirname(configPath), { recursive: true });
-    await writeFile(choicePath(configPath), `${JSON.stringify(choice, null, 2)}\n`);
+    await writeJsonAtomic(choicePath(configPath), choice);
     const current = await config();
     const path = join(weightsDir(current), models[choice.model].file);
-    if (current && activeModel(current) !== choice.model && await hasSize(path, models[choice.model].bytes)) {
+    if (current && activeModel(current) !== choice.model && await isVerified(path, choice.model)) {
       // The measured speed belongs to the old weights; the next render measures again.
       const { secondsPerAudioSecond: _speed, ...rest } = current;
       const next: EngineConfig = { ...rest, model: path, modelName: models[choice.model].label };
-      await writeFile(configPath, `${JSON.stringify(next, null, 2)}\n`);
+      await writeJsonAtomic(configPath, next);
     }
     return report();
   }

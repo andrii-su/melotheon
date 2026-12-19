@@ -50,11 +50,14 @@ describe("fileModelSettings", () => {
     await mkdir(cache, { recursive: true });
     await mkdir(join(dir, "melotheon"));
     const q8 = join(cache, models.q8_0.file);
-    // Sparse files of the published sizes: the settings check sizes only.
+    // Sparse files of the published sizes.
     await writeFile(q8, "");
     await truncate(q8, models.q8_0.bytes);
     await writeFile(join(cache, models.bf16.file), "");
     await truncate(join(cache, models.bf16.file), models.bf16.bytes);
+    // The setup script's stamps: only verified downloads count.
+    await writeFile(`${q8}.verified`, models.q8_0.sha256);
+    await writeFile(join(cache, `${models.bf16.file}.verified`), models.bf16.sha256);
     await writeFile(configPath, JSON.stringify({ binary: "/bin/true", model: q8, backend: "metal", secondsPerAudioSecond: 0.4 }));
     const settings = fileModelSettings(configPath, join(dir, "elsewhere"), () => 36 * GB);
     expect((await settings.report()).models.every((option) => option.downloaded)).toBe(true);
@@ -65,6 +68,16 @@ describe("fileModelSettings", () => {
     const config = JSON.parse(await readFile(configPath, "utf8"));
     expect(config).toMatchObject({ model: join(cache, models.bf16.file), modelName: models.bf16.label });
     expect(config.secondsPerAudioSecond).toBeUndefined();
+  });
+
+  it("does not count a download without the setup script's verified stamp", async () => {
+    const cache = join(dir, "cache");
+    await mkdir(cache, { recursive: true });
+    await writeFile(join(cache, models.bf16.file), "");
+    await truncate(join(cache, models.bf16.file), models.bf16.bytes);
+    await writeFile(join(cache, `${models.bf16.file}.verified`), "0".repeat(64));
+    const report = await fileModelSettings(configPath, cache, () => 36 * GB).report();
+    expect(report.models.find((option) => option.id === "bf16")?.downloaded).toBe(false);
   });
 
   it("keeps the config when the chosen weights are not downloaded", async () => {
