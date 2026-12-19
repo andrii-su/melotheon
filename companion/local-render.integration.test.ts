@@ -62,6 +62,13 @@ describe("LocalRenderProvider", () => {
     await expect(nobody.restyle(draft, options)).rejects.toBeInstanceOf(ModelUnavailableError);
   });
 
+  it("honours a cancel that lands while the finished render downloads", async () => {
+    const provider = await start(mockEngine(30));
+    const abort = new AbortController();
+    const running = provider.restyle(draft, { ...options, signal: abort.signal, onProgress: (step) => { if (step.fraction === 1) abort.abort(); } });
+    await expect(running).rejects.toMatchObject({ name: "AbortError" });
+  });
+
   it("reports a companion that stops mid-render as unavailable", async () => {
     const provider = await start(mockEngine(10_000));
     let stopped = false;
