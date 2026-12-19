@@ -15,7 +15,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 | Genre map | merged (#40; spec `docs/superpowers/specs/2026-12-18-genre-map-design.md`): owner decision, replaces the style sliders (and the earlier genre-chips idea); families for #38's genres added afterwards |
 | Audio-to-audio spike | done; #41 closed unmerged (report stays on branch `spike/a2a`, `spikes/a2a/README.md`) |
 | Auto effects and mix | merged (#43): effects, levels and master follow the genre path and mood per bar; manual overrides with "back to auto" |
-| Import rendered audio (A/B, export) | `feat/render-compare`: record and download the draft, import WAV/MP3/FLAC (+ .json settings), A/B, waveforms, similarity |
+| Import rendered audio (A/B, export) | #44 (`feat/render-compare`): record and download the draft, import WAV/MP3/FLAC (+ .json settings), A/B, waveforms, similarity |
 | Local AI render (ACE-Step via audio.cpp) | after import: adapter + Mac script, then the render UI |
 
 ### Rules from the owner (2026-12-19)
@@ -39,7 +39,7 @@ breaks → seeking → effects → genres → UI → models, one PR each from `m
 
 ### Merge next (lowest risk first)
 
-1. `feat/render-compare`: a new, self-contained panel. Changes to existing
+1. #44 `feat/render-compare`: a new, self-contained panel. Changes to existing
    code are small: `limiter.ts` keeps a reference to its output node,
    `PlayerController.prepare()` is added, and the desktop window sets
    `dragDropEnabled: false` so file drops reach the page. Nothing depends on
