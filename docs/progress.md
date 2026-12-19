@@ -30,7 +30,7 @@ Silent failures found in the review of clone → `npm ci` → setup → companio
 
 | Failure | Fix |
 |---------|-----|
-| Companion needed a second terminal; easy to miss | #50: `npm run dev` starts it (Vite plugin), stops with it |
+| Companion needed a second terminal; easy to miss | #50: **Start engine** button (status, error, log, Stop) via the dev server; `make dev` starts it with the app (owner: no auto-start on plain `npm run dev`) |
 | Box re-checked only on window focus | #50: every 5 s while not ready; 4 s health timeout |
 | Node 22.12–22.17 allowed by `engines` but cannot run `.ts` | #50/#51: engines ^22.18; `require-node.mjs` says so |
 | Old companion on 7311 → stack trace | #50: clear message, exit code 2 |
@@ -46,6 +46,18 @@ single Mach-O (minOS 13.3, signed, Metal library embedded, `--version` and
 1.5 turbo only as q8_0 (6.2 GB) and bf16 (10 GB): **no q4/q5**, so q8_0 is
 the default on every Mac; `--model bf16` is opt-in, and the doctor warns
 below 16 GB (q8) or 32 GB (bf16) of memory.
+
+Owner answers (2026-12-19) and where they landed:
+
+- Q2 one-command start: #50 (Start engine) and the Makefile branch
+  (`make setup|dev|doctor`, CI runs `make -n`).
+- Q3 model and memory in settings: branch `feat/render-model-choice`
+  (companion `GET /models`, `PUT /models/choice`; suggestion = largest
+  weights within 3/4 of memory; setup uses the saved choice). Memory/speed are
+  estimates: q8_0 13 GB, bf16 17 GB and ~1.5× slower.
+- Q4 soundfont cap: merged (#49). Q5 tempo along the genre path: #53; new
+  riff per Play with "Keep this riff": merged (#52); genre sound (per-genre
+  effects and master drive): #54.
 
 Not verified: anything on a real Mac (Metal render, the `--list-devices`
 output format, Gatekeeper). Owner checklist: `docs/try-ai-render.md`.
@@ -73,11 +85,15 @@ Upstream issue draft for the soundfont hang:
 
 ### Merge next (lowest risk first)
 
-1. #47 `fix/remember-failed-sounds`: one file in the audio loader plus a
-   test; independent of everything else.
-2. #48 `feat/render-ui`: the AI render controls in the Compare panel; app code
-   only (`AiRender.tsx`, `render-prompt.ts`, small changes to
-   `RenderCompare.tsx`, the compare store and the sidebar box).
+1. #54 genre sound and #53 tempo: engine and audio code, independent of the
+   render PRs and of each other except both touch docs.
+2. #51 render-doctor, then #50 Start engine (they overlap in
+   `local-render.ts`, `main.ts`, `package.json`; whichever merges second
+   gets rebased, and the Node 22.18 check is unified then).
+3. Then, one at a time from fresh `main` (local branches until then):
+   setup script (`feat/setup-script`), model choice
+   (`feat/render-model-choice`), Makefile + this checklist
+   (`feat/makefile`).
 
 Lesson (2026-12-18): #38 and #40 were each green but broke `main` together
 (the genre map's family table had to name every style). When two open PRs
