@@ -53,6 +53,11 @@ export class PlayerController {
     }
   }
 
+  /** Start the audio session without playing, so its output can be tapped first (call from a user gesture). */
+  async prepare(): Promise<void> {
+    await this.engine.initialize();
+  }
+
   /** Restart the plan in the player from bar `bar`; does nothing when nothing is playing. */
   async seek(bar: number): Promise<void> {
     const { plan, status } = usePlayerStore.getState();

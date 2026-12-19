@@ -19,6 +19,8 @@ export class AbPlayer {
   private offset = 0;
   private current: AbSide = "a";
   private buffers: Partial<Record<AbSide, AudioBuffer>> = {};
+  /** Increases on every play, pause and load, so a play still waiting for the context can tell it was superseded. */
+  private generation = 0;
   /** Called when playback reaches the end of the longer track. */
   onEnded: (() => void) | null = null;
 
@@ -45,6 +47,7 @@ export class AbPlayer {
 
   /** Set the tracks; playback stops and returns to the start when they change. */
   load(buffers: Partial<Record<AbSide, AudioBuffer>>): void {
+    this.generation++;
     this.stopSources();
     this.buffers = buffers;
     this.offset = 0;
@@ -53,9 +56,12 @@ export class AbPlayer {
 
   /** Start playing from the current position (or `from` seconds). */
   async play(from = this.position): Promise<void> {
-    this.stopSources();
+    const generation = ++this.generation;
     this.context ??= new AudioContext();
     await this.context.resume();
+    // A newer play, pause or load won while the context resumed (a double click, a dragged slider).
+    if (generation !== this.generation) return;
+    this.stopSources();
     const context = this.context;
     this.offset = from >= this.duration ? 0 : Math.max(0, from);
     const when = context.currentTime + 0.05;
@@ -83,6 +89,7 @@ export class AbPlayer {
 
   /** Stop and keep the position. */
   pause(): void {
+    this.generation++;
     const position = this.position;
     this.stopSources();
     this.offset = position;

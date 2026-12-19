@@ -50,6 +50,14 @@ describe("compareAudio", () => {
     expect(compareAudio(a, notes(quarters, 622.25), 120).harmony).toBeLessThan(0.3);
   });
 
+  it("measures only the overlap when the render is longer", () => {
+    const draft = notes(quarters, 440).subarray(0, 4 * ANALYSIS_RATE);
+    const render = notes(quarters, 440);
+    // The render continues with a level the draft never had; only the shared 4 s count.
+    render.fill(0.3, 4 * ANALYSIS_RATE);
+    expect(compareAudio(draft, render, 120)).toMatchObject({ rhythm: expect.closeTo(1, 6), harmony: expect.closeTo(1, 6), key: expect.closeTo(1, 6) });
+  });
+
   it("finds the draft's pulse in a render at the same tempo", () => {
     const eighthsAt90 = Array.from({ length: 24 }, (_, step) => step * (60 / 90));
     const steady = compareAudio(notes(quarters, 440), notes(quarters, 440), 120).beat;

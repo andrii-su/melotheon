@@ -5,7 +5,8 @@ import { AbPlayer, type AbSide } from "../services/audio/ab-player";
 import { analysisSamples, bufferChannels, decodeAudioFile, isAudioFile, recordedToBuffer } from "../services/audio/audio-files";
 import { recordDraft } from "../services/audio/draft-recorder";
 import { player as livePlayer } from "../services/audio/player";
-import { compareAudio, mixDown, type Similarity } from "../services/audio/similarity";
+import { measureSimilarity } from "../services/audio/measure-similarity";
+import { mixDown, type Similarity } from "../services/audio/similarity";
 import { encodeWav } from "../services/audio/wav";
 import { waveformPath, waveformPeaks } from "../services/audio/waveform";
 import { useCompareStore } from "../state/compare-store";
@@ -43,18 +44,20 @@ function fileSlug(title: string): string {
 interface WaveformProps {
   buffer: AudioBuffer;
   label: string;
-  /** 0–1 playhead, or null to hide it. */
-  progress: number | null;
-  onSeek: (fraction: number) => void;
+  /** Shared A/B position in seconds; the playhead hides past this track's end. */
+  position: number;
+  /** Seek both tracks to `seconds`. */
+  onSeek: (seconds: number) => void;
 }
 
-function Waveform({ buffer, label, progress, onSeek }: WaveformProps) {
+function Waveform({ buffer, label, position, onSeek }: WaveformProps) {
+  const progress = position <= buffer.duration ? position / buffer.duration : null;
   const path = useMemo(() => waveformPath(waveformPeaks(mixDown(bufferChannels(buffer)), WAVE_WIDTH / 2), WAVE_WIDTH, WAVE_HEIGHT), [buffer]);
   return (
     <svg className="waveform" viewBox={`0 0 ${WAVE_WIDTH} ${WAVE_HEIGHT}`} preserveAspectRatio="none" role="img" aria-label={label}
       onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
-        onSeek((event.clientX - box.left) / box.width);
+        onSeek(((event.clientX - box.left) / box.width) * buffer.duration);
       }}>
       <path d={path} />
       {progress !== null && <rect x={progress * WAVE_WIDTH} y="0" width="2" height={WAVE_HEIGHT} className="waveform-head" />}
@@ -103,17 +106,35 @@ export function RenderCompare({ plan }: RenderCompareProps) {
   const [side, setSide] = useState<AbSide>("a");
   const [position, setPosition] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const recordingAbort = useRef<AbortController | null>(null);
+  const draftAudio = draft?.audio;
+  const renderAudio = render?.audio;
 
+  // Keyed on the audio, so settings arriving after the render do not restart playback.
   useEffect(() => {
     const player = ab.current!;
-    player.load({ ...(draft ? { a: draft.audio } : {}), ...(render ? { b: render.audio } : {}) });
+    player.load({ ...(draftAudio ? { a: draftAudio } : {}), ...(renderAudio ? { b: renderAudio } : {}) });
     player.onEnded = () => { setPlaying(false); setPosition(0); };
     setPlaying(false);
     setPosition(0);
     setSide(player.side);
-  }, [draft, render]);
+  }, [draftAudio, renderAudio]);
 
-  useEffect(() => () => ab.current?.pause(), []);
+  useEffect(() => () => {
+    ab.current?.pause();
+    recordingAbort.current?.abort();
+  }, []);
+
+  // A file dropped beside the drop zone would make the browser open it and leave the app.
+  useEffect(() => {
+    const keep = (event: globalThis.DragEvent) => { if (event.dataTransfer?.types.includes("Files")) event.preventDefault(); };
+    window.addEventListener("dragover", keep);
+    window.addEventListener("drop", keep);
+    return () => {
+      window.removeEventListener("dragover", keep);
+      window.removeEventListener("drop", keep);
+    };
+  }, []);
 
   useEffect(() => {
     if (!playing) return;
@@ -123,29 +144,32 @@ export function RenderCompare({ plan }: RenderCompareProps) {
     return () => cancelAnimationFrame(frame);
   }, [playing]);
 
+  const draftBpm = draft?.bpm;
   useEffect(() => {
-    if (!draft || !render || similarity) return;
-    let cancelled = false;
+    if (!draftAudio || !renderAudio || draftBpm === undefined || similarity) return;
+    const abort = new AbortController();
     setMeasuring(true);
-    // Let the "Measuring…" state paint before the analysis blocks the main thread.
-    const timer = setTimeout(async () => {
+    (async () => {
       try {
-        const [a, b] = await Promise.all([analysisSamples(draft.audio, MEASURE_SECONDS), analysisSamples(render.audio, MEASURE_SECONDS)]);
-        if (!cancelled) setSimilarity(compareAudio(a, b, draft.bpm));
+        const [a, b] = await Promise.all([analysisSamples(draftAudio, MEASURE_SECONDS), analysisSamples(renderAudio, MEASURE_SECONDS)]);
+        // Copies: the worker takes ownership of what it is sent.
+        const result = await measureSimilarity({ draft: a.slice(), render: b.slice(), bpm: draftBpm }, abort.signal);
+        if (!abort.signal.aborted) setSimilarity(result);
       } catch (error) {
-        if (!cancelled) setMessage(error instanceof Error ? error.message : "The tracks could not be compared.");
+        if (!abort.signal.aborted) setMessage(error instanceof Error ? error.message : "The tracks could not be compared.");
       } finally {
-        if (!cancelled) setMeasuring(false);
+        if (!abort.signal.aborted) setMeasuring(false);
       }
-    }, 50);
-    return () => { cancelled = true; clearTimeout(timer); setMeasuring(false); };
-  }, [draft, render, similarity, setSimilarity]);
+    })();
+    return () => { abort.abort(); setMeasuring(false); };
+  }, [draftAudio, renderAudio, draftBpm, similarity, setSimilarity]);
 
   async function record() {
     if (!plan) return;
     ab.current!.pause();
     setPlaying(false);
     const abort = new AbortController();
+    recordingAbort.current = abort;
     setRecording({ progress: 0, abort });
     setMessage(null);
     try {
@@ -156,6 +180,7 @@ export function RenderCompare({ plan }: RenderCompareProps) {
         setMessage(error instanceof Error ? error.message : "The draft could not be recorded.");
       }
     } finally {
+      recordingAbort.current = null;
       setRecording(null);
     }
   }
@@ -203,9 +228,9 @@ export function RenderCompare({ plan }: RenderCompareProps) {
     setSide(next);
   }
 
-  function seek(fraction: number) {
+  function seek(seconds: number) {
     const player = ab.current!;
-    void player.seek(fraction * player.duration).then(() => setPosition(player.position));
+    void player.seek(seconds).then(() => setPosition(player.position));
   }
 
   function onDrop(event: DragEvent<HTMLElement>) {
@@ -219,7 +244,7 @@ export function RenderCompare({ plan }: RenderCompareProps) {
   const reported = !similarity && Boolean(render?.info?.similarity);
   return (
     <section className="panel" aria-labelledby="compare-title">
-      <p className="eyebrow">06 / Compare</p>
+      <p className="eyebrow">07 / Compare</p>
       <h2 id="compare-title">Draft and render</h2>
       <p className="control-hint">
         Record the draft, then import what a model rendered from it (WAV, MP3 or FLAC, with its .json settings if you have them).
@@ -232,7 +257,7 @@ export function RenderCompare({ plan }: RenderCompareProps) {
             <>
               <p className="compare-meta">{draft.title} · {formatTime(draft.audio.duration)}</p>
               <Waveform buffer={draft.audio} label={`Draft waveform, ${formatTime(draft.audio.duration)}`}
-                progress={duration > 0 && side === "a" ? position / duration : null} onSeek={seek} />
+                position={position} onSeek={seek} />
             </>
           ) : <p className="compare-meta">Not recorded yet.</p>}
           <div className="compare-actions">
@@ -265,7 +290,7 @@ export function RenderCompare({ plan }: RenderCompareProps) {
             <>
               <p className="compare-meta">{render.file.name} · {formatTime(render.audio.duration)}</p>
               <Waveform buffer={render.audio} label={`Render waveform, ${formatTime(render.audio.duration)}`}
-                progress={duration > 0 && side === "b" ? position / duration : null} onSeek={seek} />
+                position={position} onSeek={seek} />
               {render.info && <InfoList info={render.info} />}
             </>
           ) : <p className="compare-meta">Drop a WAV, MP3 or FLAC here (and its .json), or choose files.</p>}
@@ -283,13 +308,13 @@ export function RenderCompare({ plan }: RenderCompareProps) {
       {message && <p className="selection-error" role="alert">{message}</p>}
       {(draft || render) && (
         <div className="ab-controls" role="group" aria-label="A/B playback">
-          <button type="button" onClick={() => void togglePlay()}>{playing ? "Pause" : "Play"}</button>
+          <button type="button" disabled={Boolean(recording)} onClick={() => void togglePlay()}>{playing ? "Pause" : "Play"}</button>
           <div className="ab-switch" role="group" aria-label="Which track to hear">
             <button type="button" className="chip-button" aria-pressed={side === "a"} disabled={!draft} onClick={() => choose("a")}>A · Draft</button>
             <button type="button" className="chip-button" aria-pressed={side === "b"} disabled={!render} onClick={() => choose("b")}>B · Render</button>
           </div>
           <input type="range" aria-label="Position" min={0} max={Math.max(1, Math.round(duration * 10))} value={Math.round(position * 10)}
-            onChange={(event) => seek(Number(event.target.value) / Math.max(1, duration * 10))} />
+            disabled={Boolean(recording)} onChange={(event) => seek(Number(event.target.value) / 10)} />
           <span className="ab-time">{formatTime(position)} / {formatTime(duration)}</span>
         </div>
       )}

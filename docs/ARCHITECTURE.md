@@ -169,8 +169,14 @@ any render engine exists:
 - **Draft (A):** "Record draft" plays the composed plan once from bar 1 and
   records the master output (after the limiter) in real time, through an
   AudioWorklet (`services/audio/draft-recorder.ts`; a ScriptProcessor dropped
-  buffers in the spike). Up to 1 s of the scheduler's lead-in silence is
-  trimmed. Endless mode must be off, or the next chapter would leak into the
+  buffers in the spike). The worklet is a bundled file
+  (`recorder.worklet.ts?worker&url`), not a Blob URL, because the desktop
+  CSP allows only `'self'` scripts. It is connected before playback starts,
+  so the first note is kept; blocks recorded while samples load are dropped
+  (minus a 0.3 s lead-in) and up to 1 s of leading silence is trimmed. A
+  quantum whose input has no active source is recorded as silence, or quiet
+  stretches would vanish. Stopping or restarting playback elsewhere aborts
+  the recording; A/B play is disabled while it runs. Endless mode must be off, or the next chapter would leak into the
   recording. "Download WAV" encodes 16-bit PCM (`wav.ts`).
 - **Render (B):** drop or choose a WAV, MP3 or FLAC, optionally with a
   sidecar JSON of the same name (`domain/render-info.ts`: model, preset,
@@ -187,7 +193,9 @@ any render engine exists:
   - key: whole-clip chroma cosine;
   - beat: autocorrelation at the draft's tempo.
 
-  One deliberate difference: harmony skips frames silent in both tracks. When
+  It runs in a Web Worker (`similarity.worker.ts`, via
+  `measure-similarity.ts`) with cached FFT tables, on the overlap of the two
+  tracks only. One deliberate difference: harmony skips frames silent in both tracks. When
   no measurement exists yet, the sidecar's reported numbers are shown.
 
 ## Deferred decisions

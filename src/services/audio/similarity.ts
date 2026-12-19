@@ -49,24 +49,50 @@ export function onsetEnvelope(mono: Float32Array): Float64Array {
   return rises;
 }
 
+/** Bit-reversal order and twiddle factors for one FFT size, computed once. */
+interface FftTables {
+  readonly reversed: Uint32Array;
+  readonly cos: Float64Array;
+  readonly sin: Float64Array;
+}
+
+const fftTables = new Map<number, FftTables>();
+
+function tablesFor(size: number): FftTables {
+  let tables = fftTables.get(size);
+  if (!tables) {
+    const bits = Math.log2(size);
+    const reversed = new Uint32Array(size);
+    for (let index = 0; index < size; index++) {
+      let value = 0;
+      for (let bit = 0; bit < bits; bit++) value |= ((index >> bit) & 1) << (bits - 1 - bit);
+      reversed[index] = value;
+    }
+    const cos = Float64Array.from({ length: size / 2 }, (_, index) => Math.cos((-2 * Math.PI * index) / size));
+    const sin = Float64Array.from({ length: size / 2 }, (_, index) => Math.sin((-2 * Math.PI * index) / size));
+    tables = { reversed, cos, sin };
+    fftTables.set(size, tables);
+  }
+  return tables;
+}
+
 /** In-place radix-2 FFT of `real` + i·`imag` (lengths a power of two). */
 function fft(real: Float64Array, imag: Float64Array): void {
   const size = real.length;
-  for (let index = 1, swap = 0; index < size; index++) {
-    let bit = size >> 1;
-    for (; swap & bit; bit >>= 1) swap ^= bit;
-    swap ^= bit;
+  const { reversed, cos: cosTable, sin: sinTable } = tablesFor(size);
+  for (let index = 0; index < size; index++) {
+    const swap = reversed[index];
     if (index < swap) {
-      [real[index], real[swap]] = [real[swap], real[index]];
-      [imag[index], imag[swap]] = [imag[swap], imag[index]];
+      const r = real[index]; real[index] = real[swap]; real[swap] = r;
+      const i = imag[index]; imag[index] = imag[swap]; imag[swap] = i;
     }
   }
   for (let length = 2; length <= size; length <<= 1) {
-    const angle = (-2 * Math.PI) / length;
+    const stride = size / length;
     for (let start = 0; start < size; start += length) {
       for (let offset = 0; offset < length / 2; offset++) {
-        const cos = Math.cos(angle * offset);
-        const sin = Math.sin(angle * offset);
+        const cos = cosTable[offset * stride];
+        const sin = sinTable[offset * stride];
         const even = start + offset;
         const odd = even + length / 2;
         const tr = real[odd] * cos - imag[odd] * sin;
@@ -170,11 +196,15 @@ function beatStrength(onsets: Float64Array, rate: number, bpm: number): number {
  * Compare a render with its draft. Harmony skips frames silent in both,
  * unlike the spike script (identical audio with gaps then still scores 1).
  *
- * @param draft - Mono draft at `rate`.
- * @param render - Mono render at `rate`; only the overlapping length counts for harmony.
+ * @param fullDraft - Mono draft at `rate`.
+ * @param fullRender - Mono render at `rate`; only the part overlapping the draft is measured.
  * @param bpm - The draft's tempo, for the beat measure.
  */
-export function compareAudio(draft: Float32Array, render: Float32Array, bpm: number, rate = ANALYSIS_RATE): Similarity {
+export function compareAudio(fullDraft: Float32Array, fullRender: Float32Array, bpm: number, rate = ANALYSIS_RATE): Similarity {
+  // Like the spike, measure only the overlap, so a longer render is not judged on audio the draft never had.
+  const length = Math.min(fullDraft.length, fullRender.length);
+  const draft = fullDraft.subarray(0, length);
+  const render = fullRender.subarray(0, length);
   const rhythm = rhythmSimilarity(onsetEnvelope(draft), onsetEnvelope(render), rate);
   const draftChroma = chroma(draft, rate);
   const renderChroma = chroma(render, rate);
