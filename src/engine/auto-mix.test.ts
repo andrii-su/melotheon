@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { MusicPlanV2 } from "../domain/music-plan";
 import { compose, type CompositionRequest } from "./arrange";
 import {
-  autoBar, autoMixTimeline, familyMasters, mixBar, moodProfiles, moodWeights, neutralAutoBar, neutralMaster, withMaster,
+  autoBar, autoMixTimeline, MAX_DRIVE_SHAPE, MasterOverridesSchema, mixBar, moodProfiles, moodWeights, neutralAutoBar, neutralMaster,
+  styleMasters, withMaster,
   type AutoBarInput,
 } from "./auto-mix";
 import { blendEffects, effectPresetIds, neutralEffects, resolveEffects, sharesTotal } from "./effects";
 import { emotionPresets, type EmotionPreset } from "./emotion";
-import { familyIds } from "./genre-map";
-import { roles, type Role } from "./styles";
+import { roles, styleIds, styleProfiles, type Role } from "./styles";
 
 const even = Object.fromEntries(roles.map((role) => [role, 1])) as Record<Role, number>;
 const input = (change: Partial<AutoBarInput>): AutoBarInput => ({
@@ -16,16 +16,10 @@ const input = (change: Partial<AutoBarInput>): AutoBarInput => ({
 });
 
 describe("profiles", () => {
-  it("every mood and family profile stays within the control ranges", () => {
-    const masters = [...Object.values(moodProfiles).map((profile) => profile.master ?? {}), ...familyIds.map((id) => familyMasters[id])];
-    for (const master of masters) {
-      expect(master.space ?? 0).toBeGreaterThanOrEqual(0);
-      expect(master.space ?? 0).toBeLessThanOrEqual(1);
-      expect(master.tone ?? 1).toBeGreaterThanOrEqual(0.5);
-      expect(master.tone ?? 1).toBeLessThanOrEqual(1.5);
-      expect(master.level ?? 1).toBeGreaterThanOrEqual(0);
-      expect(master.level ?? 1).toBeLessThanOrEqual(2);
-    }
+  it("every mood and genre profile stays within the control ranges", () => {
+    const masters = [...Object.values(moodProfiles).map((profile) => profile.master ?? {}), ...styleIds.map((id) => styleMasters[id])];
+    // The overrides schema holds the ranges of the master sliders.
+    for (const master of masters) expect(MasterOverridesSchema.safeParse(master).success).toBe(true);
     for (const profile of Object.values(moodProfiles)) {
       for (const shares of Object.values(profile.effects ?? {})) {
         for (const [preset, share] of Object.entries(shares)) {
@@ -35,6 +29,21 @@ describe("profiles", () => {
         }
       }
     }
+  });
+});
+
+describe("genre sound", () => {
+  it("gives every genre its own sound: no two share the same master and effects", () => {
+    const sound = (style: typeof styleIds[number]) => JSON.stringify([styleMasters[style], styleProfiles[style].effects ?? {}]);
+    const sounds = new Set(styleIds.map(sound));
+    expect(sounds.size).toBe(styleIds.length);
+  });
+
+  it("drives the heavy genres harder than the chill ones", () => {
+    const drive = (style: typeof styleIds[number]) => autoBar(input({ mix: { [style]: 1 }, emotion: emotionPresets.calm })).master.drive;
+    expect(drive("deathcore")).toBeGreaterThan(drive("metal"));
+    expect(drive("metal")).toBeGreaterThan(drive("lofi"));
+    expect(drive("ambient")).toBeLessThan(0.05);
   });
 });
 
@@ -138,6 +147,13 @@ describe("autoMixTimeline", () => {
     }
   });
 
+  it("moves the master's drive and tone with the genre path", () => {
+    const plan = compose(request({ bars: 64, styles: [{ at: 0, mix: { lofi: 1 } }, { at: 1, mix: { thrash: 1 } }], emotion: [{ at: 0, emotion: emotionPresets.calm }] }));
+    const bars = autoMixTimeline(plan);
+    expect(bars.at(-1)!.master.drive).toBeGreaterThan(bars[0].master.drive + 0.1);
+    expect(bars.at(-1)!.master.tone).toBeGreaterThan(bars[0].master.tone + 0.1);
+  });
+
   it("stays put for a single style and a constant mood", () => {
     const plan = compose(request({ styles: [{ at: 0, mix: { house: 1 } }], emotion: [{ at: 0, emotion: emotionPresets.calm }] }));
     const volumes = autoMixTimeline(plan).map((bar) => bar.strips.kick.volume);
@@ -207,5 +223,15 @@ describe("withMaster", () => {
     expect(withMaster(neutralEffects, master, "kick").room).toBe(0);
     expect(withMaster(neutralEffects, master, "bass").lpfScale).toBe(0.8);
     expect(withMaster(neutralEffects, neutralMaster, "lead")).toEqual(neutralEffects);
+  });
+
+  it("saturates by each instrument's drive send, never reaching shape 1", () => {
+    const master = { ...neutralMaster, drive: 1 };
+    expect(withMaster(neutralEffects, master, "bass").shape).toBeCloseTo(MAX_DRIVE_SHAPE, 9);
+    expect(withMaster(neutralEffects, master, "hat").shape).toBeLessThan(withMaster(neutralEffects, master, "chords").shape);
+    const overdriven = resolveEffects("overdrive", 1, "chords");
+    const both = withMaster(overdriven, master, "chords").shape;
+    expect(both).toBeGreaterThan(overdriven.shape);
+    expect(both).toBeLessThan(1);
   });
 });

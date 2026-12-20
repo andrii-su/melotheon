@@ -77,7 +77,7 @@ export const SectionSchema = z.strictObject({
   bars: z.number().int().min(1),
 });
 
-/** Per-bar description for the timeline UI; not used for playback. */
+/** Per-bar description for the timeline UI; `bpm` (and `mix`, through the automatic mix) also steer playback. */
 export const TimelineBarSchema = z.strictObject({
   chord: z.string().max(12),
   style: z.string().max(120),
@@ -91,6 +91,8 @@ export const TimelineBarSchema = z.strictObject({
   motif: z.array(z.string().max(20)).max(8),
   /** The bar's genre mix, which the automatic mix follows. Absent in older plans. */
   mix: StyleMixSchema.optional(),
+  /** The bar's tempo, following the genre path; absent in older plans and with a fixed tempo (then the plan's `bpm` holds). */
+  bpm: z.number().int().min(30).max(300).optional(),
 });
 
 export const MusicPlanV2Schema = z.strictObject({

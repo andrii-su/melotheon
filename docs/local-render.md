@@ -40,16 +40,24 @@ downloaded again. `MELOTHEON_SKIP_CHECK=1` skips the test render.
 
 ## Every time
 
-Start the companion in a terminal and leave it running:
-
 ```sh
-npm run render-companion
+npm run dev
 ```
 
-It prints the engine and model, or what is missing. Then open Melotheon
-(`npm run dev` or the desktop app). The **Local AI render** box in the
-sidebar shows "Local engine ready" when it finds the companion; it checks
-again whenever the window regains focus.
+Open http://127.0.0.1:1420 and press **Start engine** in the **Local AI
+render** box in the sidebar. The dev server starts the render companion; the
+box shows "Starting the engine…", then "Local engine ready" (or what is
+missing), and **Engine log** shows its output (also printed in the terminal
+with `[companion]`). **Stop engine** stops it; it also stops with
+`npm run dev`. While the engine is not ready the box checks again every 5
+seconds and when the window regains focus.
+
+![Start engine and its log](screenshots/start-engine.png)
+
+`MELOTHEON_COMPANION=auto npm run dev` starts the engine with the dev server.
+For the desktop app, or to run the companion on its own, use
+`npm run render-companion` in a terminal. Node.js 22.18 or newer is needed:
+older versions cannot run the companion's TypeScript, and the box says so.
 
 ## Presets
 
@@ -120,7 +128,9 @@ Common problems:
 - **"No render engine configured"**: run `scripts/setup-render-mac.sh`.
 - **"The model weights … are missing"**: the cache moved or was cleared;
   run the script again.
-- **The app says the engine is not running**: start
-  `npm run render-companion`. With a dev server on another port, add
-  `-- --allow-origin http://127.0.0.1:<port>`.
+- **The app says the engine is not running**: press **Start engine** and open
+  **Engine log**. "An engine started elsewhere already runs" means an old one
+  (from `npm run render-companion`) holds port 7311: stop it, or restart it
+  with `-- --allow-origin http://127.0.0.1:<port>` for a dev server on a port
+  other than 1420.
 - **sha256 mismatch**: the file was deleted; run the script again.

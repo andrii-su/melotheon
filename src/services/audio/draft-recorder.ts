@@ -2,6 +2,7 @@
  * Record the draft as it plays: one pass of the plan from bar 1, captured
  * from the master output (after the limiter) in real time. Browser only.
  */
+import { planSeconds } from "../../domain/tempo";
 import type { MusicPlanV2 } from "../../domain/music-plan";
 import { usePlayerStore } from "../../state/player-store";
 import { masterOutput } from "./limiter";
@@ -102,7 +103,7 @@ export async function recordDraft(plan: MusicPlanV2, options: RecordOptions = {}
     blocks.push(event.data);
     totalSamples += event.data[0]?.length ?? 0;
   };
-  const targetSamples = Math.round(((plan.bars * 240) / plan.bpm + tailSeconds) * context.sampleRate);
+  const targetSamples = Math.round((planSeconds(plan) + tailSeconds) * context.sampleRate);
   node.connect(recorder);
   recorder.connect(mute).connect(context.destination);
   let revision: number | null = null;
