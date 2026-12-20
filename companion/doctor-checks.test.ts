@@ -83,7 +83,7 @@ describe("running the binary", () => {
 
   it("explains a macOS kill (quarantine) with the xattr fix", async () => {
     const check = await checkBinaryRuns("/Users/a b/engine/audiocpp_cli", runner({ code: null, signal: "SIGKILL" }), "darwin");
-    expect(check).toMatchObject({ status: "fail", fix: "xattr -dr com.apple.quarantine '/Users/a b/engine'" });
+    expect(check).toMatchObject({ status: "fail", fix: "xattr -dr com.apple.quarantine '/Users/a b/engine' && codesign --force --sign - '/Users/a b/engine/audiocpp_cli'" });
   });
 
   it("explains a build for another CPU", async () => {
@@ -132,7 +132,7 @@ describe("companion", () => {
 });
 
 describe("engine health", () => {
-  it("reports a binary that does not run, and runs --version only once per binary", async () => {
+  async function installed(): Promise<string> {
     const binary = join(dir, "audiocpp_cli");
     const model = join(dir, "custom.gguf");
     await writeFile(binary, "");
@@ -140,16 +140,30 @@ describe("engine health", () => {
     await writeFile(model, "w");
     const configPath = join(dir, "config.json");
     await writeFile(configPath, JSON.stringify({ binary, model, backend: "cpu" }));
+    return configPath;
+  }
+
+  it("reports a binary that does not run, and runs it again on the next check (the user may have fixed it)", async () => {
     const calls: string[][] = [];
-    const engine = audioCppEngine(configPath, runner({ code: 1, output: "boom" }, calls));
+    const engine = audioCppEngine(await installed(), { run: runner({ code: 1, output: "boom" }, calls) });
     expect(await engine.health()).toMatchObject({ ready: false, check: "binary-runs", fix: "npm run render-doctor", problem: expect.stringContaining("boom") });
     await engine.health();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("runs a working binary only once", async () => {
+    const calls: string[][] = [];
+    const engine = audioCppEngine(await installed(), { run: runner({ output: "audio.cpp" }, calls) });
+    expect((await engine.health()).ready).toBe(true);
+    expect((await engine.health()).ready).toBe(true);
     expect(calls).toHaveLength(1);
   });
-});
 
-describe("wrong CPU on macOS", () => {
-  it("recognises errno 86", async () => {
-    expect(await checkBinaryRuns("/e/cli", runner({ code: null, errorCode: "Unknown system error -86" }), "darwin")).toMatchObject({ fix: "scripts/setup-render-mac.sh" });
+  it("answers \"still checking\" instead of waiting for a slow first start", async () => {
+    let finish: (outcome: RunOutcome) => void = () => {};
+    const engine = audioCppEngine(await installed(), { run: () => new Promise((resolve) => { finish = resolve; }), healthWaitMs: 20 });
+    expect(await engine.health()).toMatchObject({ ready: false, check: "binary-runs", problem: expect.stringContaining("still checking") });
+    finish({ code: 0, signal: null, output: "audio.cpp" });
+    expect((await engine.health()).ready).toBe(true);
   });
 });

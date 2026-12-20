@@ -36,13 +36,13 @@ const render = (engine: ReturnType<typeof audioCppEngine>) => engine.run(join(di
 
 it("saves the measured speed after a render", async () => {
   await writeConfig("a.gguf");
-  await render(audioCppEngine(configPath, versionOk));
+  await render(audioCppEngine(configPath, { run: versionOk }));
   expect((await readConfig()).secondsPerAudioSecond).toBeGreaterThan(0);
 });
 
 it("keeps weights switched during a render, without the old weights' speed", async () => {
   await writeConfig("a.gguf");
-  const rendering = render(audioCppEngine(configPath, versionOk));
+  const rendering = render(audioCppEngine(configPath, { run: versionOk }));
   await new Promise((resolve) => setTimeout(resolve, 100));
   await writeConfig("b.gguf");
   await rendering;

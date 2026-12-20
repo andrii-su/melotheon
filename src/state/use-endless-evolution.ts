@@ -1,24 +1,29 @@
 import { useEffect, useRef } from "react";
 import type { MusicPlan, MusicPlanV2 } from "../domain/music-plan";
+import { barSeconds, barTempos, planSeconds } from "../domain/tempo";
 import { tonicOfKeyName } from "../engine/theory";
 import { player } from "../services/audio/player";
 import type { PlayerStatus } from "./player-store";
 import { useStudioStore } from "./studio-store";
 
-/** Compose the next plan this long before the loop ends: at least one bar or 2 s, at most half the loop. */
-export function handOverLeadMs(bars: number, bpm: number): number {
-  const barMs = 240_000 / bpm;
-  return Math.min(bars * barMs * 0.5, Math.max(barMs, 2000));
+/**
+ * Compose the next plan this long before the loop ends: at least its last bar
+ * or 2 s, at most half the loop.
+ *
+ * @param loopMs - The whole plan's length.
+ * @param lastBarMs - Its last bar's length (the tempo may change from bar to bar).
+ */
+export function handOverLeadMs(loopMs: number, lastBarMs: number): number {
+  return Math.min(loopMs * 0.5, Math.max(lastBarMs, 2000));
 }
 
 /**
  * Milliseconds until the next plan should be composed: the lead time before the
  * end of the loop that `startedAt` (possibly shifted back by a seek) is in.
  */
-export function handOverDelayMs(now: number, startedAt: number, bars: number, bpm: number): number {
-  const duration = bars * 240_000 / bpm;
-  const remaining = duration - ((now - startedAt) % duration);
-  return Math.max(0, remaining - handOverLeadMs(bars, bpm));
+export function handOverDelayMs(now: number, startedAt: number, loopMs: number, lastBarMs: number): number {
+  const remaining = loopMs - ((now - startedAt) % loopMs);
+  return Math.max(0, remaining - handOverLeadMs(loopMs, lastBarMs));
 }
 
 /**
@@ -76,7 +81,8 @@ export function useEndlessEvolution(
     if (!endless || status !== "playing" || active?.version !== 2 || startedAt === null) return;
     if (queued.current) return;
     // When endless is switched on mid-playback (or after a seek), wait only for the end of the current loop.
-    const delay = handOverDelayMs(performance.now(), startedAt, active.bars, active.bpm);
+    const tempos = barTempos(active);
+    const delay = handOverDelayMs(performance.now(), startedAt, planSeconds(active) * 1000, barSeconds(tempos[tempos.length - 1]) * 1000);
     const revision = player.revision;
     const timer = window.setTimeout(() => {
       if (player.revision !== revision) return;

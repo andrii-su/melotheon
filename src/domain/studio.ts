@@ -141,6 +141,19 @@ export function emotionCurve(settings: StudioSettings): EmotionCurve {
   return settings.promptCurve ?? createJourney(settings.startEmotion, settings.endEmotion, settings.shape);
 }
 
+/** A new random seed (six base-36 characters). */
+export function randomSeed(random: () => number = Math.random): string {
+  return random().toString(36).slice(2, 8).padEnd(6, "0");
+}
+
+/**
+ * The seed a fresh Play uses: a new one, so every Play brings a new riff,
+ * unless the user locked the current one.
+ */
+export function seedForPlay(current: string, locked: boolean, random: () => number = Math.random): string {
+  return locked ? current : randomSeed(random);
+}
+
 /**
  * Build a composition request, or null when no style is selected.
  */

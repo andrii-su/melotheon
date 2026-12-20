@@ -7,7 +7,7 @@ const emphasisLabel = (value: number) => value === 0 ? "off" : value > 1 ? "more
 
 /** Length, tempo, seed, volume and per-instrument emphasis. */
 export function ArrangementControls() {
-  const { settings, update, reseed } = useStudioStore();
+  const { settings, update, reseed, setSeedLocked } = useStudioStore();
   const cycleRole = (role: Role) => {
     const current = settings.roles[role] ?? 1;
     const next = emphasisCycle[(emphasisCycle.findIndex((value) => value === current) + 1) % emphasisCycle.length];
@@ -45,7 +45,7 @@ export function ArrangementControls() {
       </div>
       <div className="seed-row">
         <label htmlFor="seed">Seed</label>
-        <input id="seed" type="text" maxLength={40} value={settings.seed} onChange={(event) => update({ seed: event.target.value })} />
+        <input id="seed" type="text" maxLength={40} value={settings.seed} onChange={(event) => { update({ seed: event.target.value }); setSeedLocked(true); }} />
         <button type="button" className="secondary" onClick={reseed}>New variation</button>
       </div>
       <fieldset>
