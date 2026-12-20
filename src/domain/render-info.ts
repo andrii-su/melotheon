@@ -41,3 +41,20 @@ export function parseRenderInfo(text: string): { info: RenderInfo } | { error: s
   const parsed = RenderInfoSchema.safeParse(data);
   return parsed.success ? { info: parsed.data } : { error: `The settings file does not match the render format: ${parsed.error.issues[0]?.message ?? "invalid"}.` };
 }
+
+/** The sidecar file name for an audio file: same base name, `.json`. */
+export function sidecarName(audioName: string): string {
+  return `${audioName.replace(/\.[^./\\]+$/, "")}.json`;
+}
+
+/**
+ * The settings file to save beside an exported render, so importing both
+ * files later shows the same model, prompt, seed and similarity. A similarity
+ * measured in the app replaces the one in `info`. Null when there is nothing
+ * to save.
+ */
+export function renderSidecar(audioName: string, info: RenderInfo | null, measured: RenderInfo["similarity"] | null): { name: string; text: string } | null {
+  const merged: RenderInfo = { ...info, ...(measured ? { similarity: measured } : {}) };
+  if (Object.keys(merged).length === 0) return null;
+  return { name: sidecarName(audioName), text: `${JSON.stringify(RenderInfoSchema.parse(merged), null, 2)}\n` };
+}
