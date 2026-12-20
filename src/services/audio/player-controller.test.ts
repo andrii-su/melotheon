@@ -40,7 +40,7 @@ it("surfaces audio failure in the player store", async () => {
 });
 
 describe("seeking", () => {
-  const v2 = { version: 2, bpm: 120, bars: 64 } as unknown as MusicPlan;
+  const v2 = { version: 2, bpm: 120, bars: 64, timeline: [] } as unknown as MusicPlan;
 
   it("records a start time that puts the playhead on the seeked bar", async () => {
     vi.spyOn(performance, "now").mockReturnValue(100_000);

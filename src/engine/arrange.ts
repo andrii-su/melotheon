@@ -224,13 +224,36 @@ function roleEvents(role: Role, rng: Rng, context: BarContext, phraseBar: Phrase
   }
 }
 
-function tempo(request: CompositionRequest, opening: BarState): number {
-  if (request.bpm !== undefined) return request.bpm;
-  const damped = 1 + (opening.params.tempoFactor - 1) * 0.5;
+/** The tempo a bar's genre blend and mood ask for. */
+function barTempo(state: Pick<BarState, "style" | "params">): number {
+  const damped = 1 + (state.params.tempoFactor - 1) * 0.5;
   // The mood moves the tempo, but within the genres' own range, so a calm house track is still house.
-  const { min, max } = opening.style.bpmRange;
-  const moved = Math.min(Math.floor(max), Math.max(Math.ceil(min), Math.round(opening.style.bpm * damped)));
+  const { min, max } = state.style.bpmRange;
+  const moved = Math.min(Math.floor(max), Math.max(Math.ceil(min), Math.round(state.style.bpm * damped)));
   return Math.min(300, Math.max(30, moved));
+}
+
+/** Smaller tempo moves than this are ignored, so the tempo does not wobble with every mood change. */
+export const MIN_TEMPO_STEP = 2;
+/** The largest tempo change at one phrase start; bigger moves glide over several phrases. */
+export const MAX_TEMPO_STEP = 12;
+
+/**
+ * The tempo of every bar: it follows the genre path (and the mood), changing
+ * only at phrase starts, by at least {@link MIN_TEMPO_STEP} and at most
+ * {@link MAX_TEMPO_STEP} BPM at a time. A fixed tempo holds throughout.
+ */
+export function tempoCurve(states: readonly Pick<BarState, "section" | "style" | "params">[], fixed?: number): number[] {
+  if (fixed !== undefined) return states.map(() => fixed);
+  let current = 0;
+  return states.map((state, bar) => {
+    const wanted = barTempo(state);
+    if (bar === 0) current = wanted;
+    else if ((bar - state.section.startBar) % PHRASE_BARS === 0 && Math.abs(wanted - current) >= MIN_TEMPO_STEP) {
+      current += Math.max(-MAX_TEMPO_STEP, Math.min(MAX_TEMPO_STEP, wanted - current));
+    }
+    return current;
+  });
 }
 
 function styleLabel(mix: StyleMix): string {
@@ -280,6 +303,7 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
   const bars: Partial<Record<Role, MusicBar[]>> = {};
   const voicings: Voicings = { pad: [], chords: [] };
   const timeline: TimelineBar[] = [];
+  const tempos = tempoCurve(states, request.bpm);
   let active = new Set<Role>();
 
   states.forEach((state, bar) => {
@@ -310,6 +334,7 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
       chord: romanNumeral(plan.key, context.slots[0].chord), style: styleLabel(state.mix), mode: plan.key.mode, key: keyName(plan.key),
       energy: state.arc.energy, tension: state.emotion.tension, valence: state.emotion.valence,
       arousal: state.emotion.arousal, motif: [...phraseBar.applied], mix: roundMix(state.mix),
+      ...(request.bpm === undefined ? { bpm: tempos[bar] } : {}),
     });
   });
 
@@ -326,7 +351,7 @@ export function compose(input: CompositionRequest): MusicPlanV2 {
   return MusicPlanV2Schema.parse({
     version: 2,
     title: request.title ?? `${styleLabel(states[0].mix)} in ${keyName(opening)}`,
-    bpm: tempo(request, states[0]),
+    bpm: tempos[0],
     swing: overall.swing,
     key: keyName(opening),
     seed: request.seed,

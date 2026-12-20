@@ -73,6 +73,7 @@ const masterControls: readonly { field: keyof MasterParams; label: string; min: 
   { field: "space", label: "Space", min: 0, max: 100 },
   { field: "tone", label: "Tone", min: 50, max: 150 },
   { field: "level", label: "Level", min: 0, max: 200 },
+  { field: "drive", label: "Drive", min: 0, max: 100 },
 ];
 
 /**

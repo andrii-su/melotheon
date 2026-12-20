@@ -8,6 +8,7 @@ import { connectMasterLimiter } from "./limiter";
 import type { AutoBar } from "../../engine/auto-mix";
 import { liveControlNames, liveControls, liveCutoff, orbitOf } from "./live-mix";
 import { loadSounds } from "./strudel-sounds";
+import { planTempo, secondsBetween, spliceTempo, tempoToApply, type Tempo } from "./tempo-follower";
 
 let sharedSession: Promise<StrudelSession> | undefined;
 
@@ -18,8 +19,7 @@ let sharedSession: Promise<StrudelSession> | undefined;
 const MIN_LEAD_SECONDS = 0.35;
 /** Delay after a boundary before the combined pattern is replaced by the new plan alone. */
 const SIMPLIFY_DELAY_MS = 1000;
-/** How early, and how often, to watch the scheduler for the tick before a tempo change. */
-const TEMPO_WATCH_LEAD_MS = 600;
+/** How often to watch the scheduler for the tick before a tempo change (its ticks are ~50 ms apart). */
 const TEMPO_POLL_MS = 15;
 /** How long an 808 glide takes to reach its note. */
 const GLIDE_SECONDS = 0.12;
@@ -35,7 +35,7 @@ function cutoffPattern(track: CompiledTrackV2, cutoff: number, index: number, mi
  */
 function withLiveMix(pattern: Pattern, track: CompiledTrackV2, plan: CompiledPlan, index: number): Pattern {
   return liveControlNames.reduce(
-    (result, name) => result[name](signal(() => liveControls(track.role, plan.cps, index, plan.mix)[name])),
+    (result, name) => result[name](signal(() => liveControls(track.role, plan.barCps[index] ?? plan.cps, index, plan.mix)[name])),
     pattern,
   );
 }
@@ -81,17 +81,14 @@ interface Segment {
   readonly plan: Pattern;
   readonly startCycle: number;
   readonly bars: number;
-  readonly cps: number;
   /** What the scheduler plays: earlier segments before `startCycle`, this plan after. */
   readonly scheduled: Pattern;
+  /** The tempo of every cycle of `scheduled`: earlier segments' before `startCycle`, this plan's (per bar) after. */
+  readonly tempo: Tempo;
+  /** This plan's own tempo, looping from `startCycle`. */
+  readonly ownTempo: Tempo;
   /** The scheduled pattern and tempo before this segment was queued. */
-  readonly before?: { readonly scheduled: Pattern; readonly cps: number };
-}
-
-/** Seconds from cycle `now` to `boundary`, through the latest segment (which may not have started). */
-function secondsUntil(latest: Segment, now: number, boundary: number): number {
-  if (now >= latest.startCycle || !latest.before) return (boundary - now) / latest.cps;
-  return (latest.startCycle - now) / latest.before.cps + (boundary - latest.startCycle) / latest.cps;
+  readonly before?: { readonly scheduled: Pattern; readonly tempo: Tempo };
 }
 
 export function createStrudelSession(): Promise<StrudelSession> {
@@ -127,20 +124,25 @@ export function createStrudelSession(): Promise<StrudelSession> {
     };
     const clearTimers = () => { timers.forEach(clearTimeout); timers.clear(); };
     /**
-     * Switch tempo at cycle `boundary`. setCps applies from the end of the
-     * last scheduler query, so call it right after the last tick that ends
-     * at or before the boundary. (Tempo carried on events instead mis-times
-     * the rest of that tick and drops notes.)
+     * Follow the scheduled tempo map while playing: every bar may have its
+     * own tempo (the genre path), and an endless hand-over may change it.
      */
-    const switchTempoAt = (boundary: number, cps: number, seconds: number) => {
-      const scheduler = repl.scheduler;
-      const watch = () => {
-        const { lastBegin, lastEnd } = scheduler;
-        if (lastBegin === undefined || lastEnd === undefined) return repl.setCps(cps);
-        if (lastEnd + (lastEnd - lastBegin) > boundary) return repl.setCps(cps);
-        later(TEMPO_POLL_MS, watch);
-      };
-      later(Math.max(0, seconds * 1000 - TEMPO_WATCH_LEAD_MS), watch);
+    let appliedCps: number | undefined;
+    let follower: ReturnType<typeof setInterval> | undefined;
+    const setCps = (cps: number) => {
+      if (cps === appliedCps) return;
+      appliedCps = cps;
+      repl.setCps(cps);
+    };
+    const followTempo = () => {
+      follower ??= setInterval(() => {
+        const { lastBegin, lastEnd } = repl.scheduler;
+        if (latest && lastBegin !== undefined && lastEnd !== undefined) setCps(tempoToApply(lastBegin, lastEnd, latest.tempo));
+      }, TEMPO_POLL_MS);
+    };
+    const stopFollowing = () => {
+      clearInterval(follower);
+      follower = undefined;
     };
     return {
       async resume() {
@@ -152,11 +154,14 @@ export function createStrudelSession(): Promise<StrudelSession> {
         supersede();
         const ready = await unlessSuperseded(loadSounds(plan));
         const pattern = buildPattern(plan, ready);
-        repl.setCps(plan.cps);
-        await repl.setPattern(pattern, true);
         // cat() indexes bars by absolute cycle: the rotated pattern plays original bar c + fromBar at
         // cycle c, so the original plan began at cycle -fromBar and its loop ends follow from there.
-        latest = { plan: pattern, startCycle: -fromBar, bars: plan.bars, cps: plan.cps, scheduled: pattern };
+        const tempo = planTempo(-fromBar, plan.barCps);
+        appliedCps = undefined;
+        setCps(tempo(0));
+        await repl.setPattern(pattern, true);
+        latest = { plan: pattern, startCycle: -fromBar, bars: plan.bars, scheduled: pattern, tempo, ownTempo: tempo };
+        followTempo();
       },
       async continueWith(plan) {
         if (!latest) throw new Error("Nothing is playing");
@@ -166,27 +171,20 @@ export function createStrudelSession(): Promise<StrudelSession> {
         if (!latest) throw new Error("Nothing is playing");
         clearTimers();
         const now = repl.scheduler.now();
-        const runningCps = now >= latest.startCycle ? latest.cps : latest.before?.cps ?? latest.cps;
-        const earliest = now + MIN_LEAD_SECONDS * runningCps;
-        let keep: { scheduled: Pattern; cps: number };
+        const earliest = now + MIN_LEAD_SECONDS * latest.tempo(now);
+        let keep: { scheduled: Pattern; tempo: Tempo };
         let boundary: number;
-        let seconds: number;
         if (latest.before && latest.startCycle >= earliest) {
           // The queued plan has not been scheduled yet: replace it at its boundary.
           keep = latest.before;
           boundary = latest.startCycle;
-          seconds = (boundary - now) / keep.cps;
         } else {
           // Follow the latest plan (playing, or too close to cancel) at its next loop end.
-          keep = { scheduled: latest.scheduled, cps: latest.cps };
+          keep = { scheduled: latest.scheduled, tempo: latest.tempo };
           const loops = Math.max(1, Math.ceil((earliest - latest.startCycle) / latest.bars));
           boundary = latest.startCycle + latest.bars * loops;
-          seconds = secondsUntil(latest, now, boundary);
-          // clearTimers() dropped the pending tempo switch of a plan that is about to start.
-          if (latest.before && now < latest.startCycle && latest.cps !== latest.before.cps) {
-            switchTempoAt(latest.startCycle, latest.cps, (latest.startCycle - now) / latest.before.cps);
-          }
         }
+        const seconds = secondsBetween(keep.tempo, now, boundary);
         // Shifting by `boundary` makes the new plan start at its first bar.
         const next = buildPattern(plan, ready).late(boundary);
         const scheduled = stack(
@@ -194,13 +192,16 @@ export function createStrudelSession(): Promise<StrudelSession> {
           next.filterWhen((begin) => begin.valueOf() >= boundary),
         );
         void repl.setPattern(scheduled, true);
-        const segment: Segment = { plan: next, startCycle: boundary, bars: plan.bars, cps: plan.cps, scheduled, before: keep };
+        const ownTempo = planTempo(boundary, plan.barCps);
+        const segment: Segment = {
+          plan: next, startCycle: boundary, bars: plan.bars, scheduled, before: keep,
+          tempo: spliceTempo(keep.tempo, boundary, ownTempo), ownTempo,
+        };
         latest = segment;
-        if (plan.cps !== keep.cps) switchTempoAt(boundary, plan.cps, seconds);
         // Drop the finished plans so patterns do not nest deeper with every continuation.
         later(seconds * 1000 + SIMPLIFY_DELAY_MS, () => {
           if (latest !== segment) return;
-          latest = { ...segment, scheduled: segment.plan, before: undefined };
+          latest = { ...segment, scheduled: segment.plan, tempo: segment.ownTempo, before: undefined };
           void repl.setPattern(segment.plan, true);
         });
         return seconds;
@@ -208,6 +209,7 @@ export function createStrudelSession(): Promise<StrudelSession> {
       stop() {
         supersede();
         clearTimers();
+        stopFollowing();
         latest = undefined;
         hush();
       },

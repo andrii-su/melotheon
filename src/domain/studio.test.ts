@@ -6,7 +6,7 @@ import { flowAt, styleNeighbours } from "../engine/flow";
 import { genreLayout, mixAtPoint, pathKeyframes, pathTimeline } from "../engine/genre-map";
 import { dominantStyle, StyleMixSchema } from "../engine/styles";
 import {
-  applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, styleTimeline, toCompositionRequest, withAutoMix, withMaster, withoutMaster, withoutStrip, withStrip,
+  applyIntent, defaultStudioSettings, emotionCurve, evolveSettings, randomSeed, seedForPlay, styleTimeline, toCompositionRequest, withAutoMix, withMaster, withoutMaster, withoutStrip, withStrip,
   withStylePath, type StudioSettings,
 } from "./studio";
 
@@ -181,5 +181,23 @@ describe("mixer overrides", () => {
   it("keeps mixer overrides through endless evolution", () => {
     const mixed = withStrip(defaultStudioSettings, "pad", { muted: true });
     expect(evolveSettings(mixed, 1, 2).mixer).toEqual({ pad: { muted: true } });
+  });
+});
+
+describe("seed for Play", () => {
+  it("is new on every Play unless locked", () => {
+    expect(seedForPlay("first-light", true, () => 0.5)).toBe("first-light");
+    const a = seedForPlay("first-light", false, () => 0.123456789);
+    const b = seedForPlay("first-light", false, () => 0.987654321);
+    expect(a).not.toBe("first-light");
+    expect(a).not.toBe(b);
+    expect(randomSeed(() => 0)).toBe("000000");
+  });
+
+  it("gives a different riff for a different seed", () => {
+    const plan = (seed: string) => compose(toCompositionRequest({ ...defaultStudioSettings, seed })!);
+    const notes = (seed: string) => JSON.stringify(plan(seed).tracks.map((track) => track.bars));
+    expect(notes(seedForPlay("first-light", false, () => 0.25))).not.toBe(notes("first-light"));
+    expect(notes("first-light")).toBe(notes("first-light"));
   });
 });

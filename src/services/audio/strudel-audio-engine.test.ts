@@ -38,6 +38,7 @@ describe("MusicPlan compilation", () => {
   it("converts a four-beat bar at 120 BPM into half a cycle per second", () => {
     expect(compileMusicPlan(plan)).toEqual({
       cps: 0.5,
+      barCps: [0.5],
       bars: 1,
       tracks: [{ notes: "60 ~ 64 67", instrument: "sine", gain: 0.2 }],
       mix: [neutralAutoBar],
@@ -68,6 +69,7 @@ describe("MusicPlan v2 compilation", () => {
     expect(result).toEqual({
       mix: result.mix,
       cps: 0.5,
+      barCps: [0.5, 0.5],
       bars: 2,
       swing: 0.3,
       tracks: [{

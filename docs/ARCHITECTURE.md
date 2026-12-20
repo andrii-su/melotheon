@@ -72,9 +72,11 @@ automatic and the panel marks set ones "manual ↺". Plans without a per-bar
 mix fall back to `track.effect`. Each compiled plan carries its own automatic mix and each compiled bar its
 plan index, so a queued endless chapter plays its own mix from its first note
 and a seek keeps every bar's values; only the overrides are shared.
-The master (space, tone, level) is applied per instrument rather than on a
+The master (space, tone, level, drive) is applied per instrument rather than on a
 new bus: space adds reverb send (none on kick and bass), tone scales every
-low-pass, level scales gain. `live-mix.ts` resolves the values per plan and bar (cached until the
+low-pass, level scales gain, drive adds waveshaping (`shape`, small-signal boost taken back)
+by a per-instrument send. Every genre has its own master (`styleMasters`) and
+per-instrument effects, so the timbre moves along the genre path, not only the levels. `live-mix.ts` resolves the values per plan and bar (cached until the
 overrides change); each bar of every v2 track reads its own values through Strudel `signal()` at query time (`postgain`, `room`,
 `delay`, `distort`, `shape`, `crush`, `hpf`, `phaser`, `pan`, and the bar's
 `lpf` scaled), so a change is heard at the next scheduler tick. Neutral
@@ -111,7 +113,14 @@ and per-decision forks, so equal requests give equal plans.
   through the stars the path crosses, matching the playback dot. Every style
   needs a family in `styleFamilies` (the type enforces it). `StudioSettings.stylePath` holds the
   drawn path; prompts and endless evolution clear it. The mood's tempo is
-  clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`).
+  clamped to the blended genres' bpm range (`BlendedStyle.bpmRange`), bar by
+  bar: `tempoCurve` follows the genre path, changing only at phrase starts
+  (by 2–12 BPM at a time, so big moves glide), and stores it as
+  `timeline[i].bpm`; `plan.bpm` is the first bar's. A fixed tempo holds
+  throughout. `domain/tempo.ts` turns bars into seconds for the playhead,
+  seeking, the draft recording and the endless hand-over; the Strudel
+  session's tempo follower switches `cps` just before each bar whose tempo
+  differs (`services/audio/tempo-follower.ts`).
   Optional profile fields add rhythm the sixteen-step patterns cannot hold:
   `hatRolls` (off-beat hats become 2–4 hit rolls, carried as `roll` on note
   events and written `[80 80 80]@1` in mini-notation), `sectionDrums`
@@ -214,6 +223,17 @@ the browser, a server or CI. A small Node process, the render companion
   which the app shows with a Copy button. `render-assets.ts` holds the
   audio.cpp builds and weights (names, sizes, sha256). `require-node.mjs`
   is plain JS, so the npm scripts fail with a clear message on Node < 22.18.
+- `dev-companion.ts`: a Vite plugin behind the app's "Start engine" button.
+  The dev server answers `GET/POST /__melotheon/companion[/start|/stop]`
+  (header `X-Melotheon: 1`, own origin only) and runs the companion as its
+  child, allowing the dev server's actual origin, keeping the last 200 log
+  lines for the app, and restarting it after a Vite restart. The child gets
+  `--exit-with-stdin`, so it stops even if the dev server is killed; a
+  companion already on the port (exit code 2) is reported as "elsewhere" and
+  left in charge. `MELOTHEON_COMPANION=auto` starts it with the server; `=0`
+  turns the plugin off. The desktop app has no dev server, so it shows the
+  terminal command instead (`src/services/models/companion-control.ts`).
+
 - `render-server.ts`: HTTP on `127.0.0.1:7311` only. It answers only listed
   origins (the dev server and the Tauri app; `--allow-origin` adds more) and
   requests carrying `X-Melotheon: 1` and addressed to `127.0.0.1` or
