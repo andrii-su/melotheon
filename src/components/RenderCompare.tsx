@@ -3,7 +3,7 @@ import type { MusicPlanV2 } from "../domain/music-plan";
 import { planSeconds } from "../domain/tempo";
 import type { RestyleProvider, RestyleStatus } from "../services/models/model-provider";
 import { AiRender } from "./AiRender";
-import { parseRenderInfo, type RenderInfo } from "../domain/render-info";
+import { parseRenderInfo, renderSidecar, type RenderInfo } from "../domain/render-info";
 import { AbPlayer, type AbSide } from "../services/audio/ab-player";
 import { analysisSamples, bufferChannels, decodeAudioFile, isAudioFile, recordedToBuffer } from "../services/audio/audio-files";
 import { recordDraft } from "../services/audio/draft-recorder";
@@ -252,6 +252,7 @@ export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
   const duration = ab.current.duration;
   const shown = similarity ?? render?.info?.similarity ?? null;
   const reported = !similarity && Boolean(render?.info?.similarity);
+  const sidecar = render ? renderSidecar(render.file.name, render.info, similarity) : null;
   return (
     <section className="panel" aria-labelledby="compare-title">
       <p className="eyebrow">07 / Compare</p>
@@ -311,7 +312,11 @@ export function RenderCompare({ plan, renderEngine }: RenderCompareProps) {
                 void importFiles([...(event.target.files ?? [])]);
                 event.target.value = "";
               }} />
-            {render && <button type="button" className="chip-button" onClick={() => download(render.file, render.file.name)}>Download</button>}
+            {render && <button type="button" className="chip-button" onClick={() => download(render.file, render.file.name)}>Download audio</button>}
+            {sidecar && (
+              <button type="button" className="chip-button" title="Model, prompt, seed and similarity; import it with the audio to see them again"
+                onClick={() => download(new Blob([sidecar.text], { type: "application/json" }), sidecar.name)}>Download settings</button>
+            )}
           </div>
           <AiRender plan={plan} provider={renderEngine.provider} status={renderEngine.status} busy={Boolean(recording)} />
         </article>
