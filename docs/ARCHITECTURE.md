@@ -259,7 +259,12 @@ ready. The desktop CSP allows `connect-src http://127.0.0.1:7311`.
 
 The render controls sit under track B of the Compare panel
 (`components/AiRender.tsx`): preset, prompt, seed, then progress with ETA
-and Cancel. The recorded draft is resampled to 48 kHz (audio.cpp resamples
+and Cancel. Progress names the phase (`components/render-progress.ts`:
+preparing, sending, rendering with percent/elapsed/left, loading,
+cancelling); a cancel says so. Failures are explained in plain words by
+`services/models/render-errors.ts` (engine not running, out of memory
+(macOS kills with SIGKILL), disk full, unreadable model, engine error),
+with the raw message under Details. The recorded draft is resampled to 48 kHz (audio.cpp resamples
 only when built with libsoxr) and sent as WAV; the result becomes track B,
 so A/B, similarity and both downloads apply to it. The prompt comes from
 `domain/render-prompt.ts`: the genres that fill at least 15% of the bars'
