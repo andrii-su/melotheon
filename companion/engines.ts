@@ -49,38 +49,61 @@ function problemOf(check: CheckResult): Problem {
   return { problem: `${check.label}: ${check.detail}`, check: check.id, ...(check.fix ? { fix: check.fix } : {}) };
 }
 
+/** Options for {@link audioCppEngine}; for tests. */
+export interface AudioCppEngineOptions {
+  /** Runs the binary for the health check. */
+  readonly run?: Runner;
+  /** How long health waits for `--version` before answering "still checking" (the app gives up on /health after 4 s). */
+  readonly healthWaitMs?: number;
+}
+
 /**
  * The configured audio.cpp engine. The config is re-read on every call, so a
  * re-run of the setup script applies without a restart. Health runs the
- * doctor's quick checks; `audiocpp_cli --version` runs once per binary
- * (again when the file changes).
- *
- * @param run - Runs the binary for the health check; injectable for tests.
+ * doctor's quick checks; `audiocpp_cli --version` runs until it passes once
+ * per binary (again when the file changes), so a fix the user applied is
+ * seen on the next check.
  */
-export function audioCppEngine(configPath: string, run?: Runner): Engine {
-  /** The last `--version` outcome, keyed by binary path and modification time; a promise, so concurrent checks share one run. */
+export function audioCppEngine(configPath: string, { run, healthWaitMs = 2500 }: AudioCppEngineOptions = {}): Engine {
+  /** The `--version` run for a binary path and modification time; a promise, so concurrent checks share one run. */
   let ranBinary: { key: string; check: Promise<CheckResult> } | undefined;
 
-  async function binaryRuns(binary: string): Promise<CheckResult> {
+  async function binaryRuns(binary: string, wait: boolean): Promise<CheckResult | "pending"> {
     const modified = await stat(binary).then((info) => info.mtimeMs, () => "missing");
     const key = `${binary}:${modified}`;
-    if (ranBinary?.key !== key) ranBinary = { key, check: checkBinaryRuns(binary, run) };
-    return ranBinary.check;
+    if (ranBinary?.key !== key) {
+      const entry = { key, check: checkBinaryRuns(binary, run) };
+      ranBinary = entry;
+      // Keep only a pass: after a failure the next check runs the binary again.
+      void entry.check.then((check) => { if (check.status !== "pass" && ranBinary === entry) ranBinary = undefined; });
+    }
+    if (wait) return ranBinary.check;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pending = new Promise<"pending">((resolve) => { timer = setTimeout(() => resolve("pending"), healthWaitMs); });
+    try {
+      return await Promise.race([ranBinary.check, pending]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
-  async function load(): Promise<EngineConfig | Problem> {
+  /** The config if the engine can render; `wait` false answers "still checking" instead of waiting for a slow first `--version`. */
+  async function load(wait = true): Promise<EngineConfig | Problem> {
     const loaded = await loadConfig(configPath);
     if (!("config" in loaded)) return problemOf(loaded.check);
     const failed = (await checkFiles(loaded.config)).find((check) => check.status === "fail");
     if (failed) return problemOf(failed);
-    const runs = await binaryRuns(loaded.config.binary);
+    const runs = await binaryRuns(loaded.config.binary, wait);
+    if (runs === "pending") {
+      return { problem: "audio.cpp runs: still checking that it starts (the first start after an install can take a few seconds).", check: "binary-runs" };
+    }
     if (runs.status === "fail") return problemOf({ ...runs, fix: runs.fix ?? DOCTOR_COMMAND });
     return loaded.config;
   }
 
   return {
     async health() {
-      const config = await load();
+      const config = await load(false);
       if ("problem" in config) return { ready: false, engine: "audio.cpp", ...config };
       return {
         ready: true, engine: "audio.cpp", model: config.modelName ?? basename(config.model), backend: config.backend,

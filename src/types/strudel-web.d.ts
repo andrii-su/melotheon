@@ -71,10 +71,12 @@ declare module "@strudel/web" {
   export function getSuperdoughAudioController(): { output: { destinationGain: GainNode } };
 }
 
-// Narrow declarations for @strudel/soundfonts 1.3 (General MIDI soundfonts).
+// Narrow declarations for @strudel/soundfonts 1.4 (General MIDI soundfonts).
 declare module "@strudel/soundfonts" {
   /** Register every `gm_*` soundfont name; fonts load on first use. */
   export function registerSoundfonts(): void;
+  /** Base URL the soundfont files (`<url>/<font>.js`) are fetched from. */
+  export function setSoundfontUrl(url: string): void;
   /** Load (and cache) the soundfont zone for a pitch and return a ready source node. */
   export function getFontBufferSource(font: string, value: { note: number }, context: AudioContext): Promise<AudioScheduledSourceNode>;
 }

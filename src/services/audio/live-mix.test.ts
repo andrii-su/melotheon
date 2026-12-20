@@ -79,3 +79,12 @@ it("applies the master level, space and tone, and a muted strip stays silent", (
   expect(liveStrip("kick").room).toBe(0);
   expect(liveCutoff("lead", 1000)).toBe(500);
 });
+
+it("plays the master drive as waveshaping and takes back its small-signal boost", () => {
+  setMixOverrides({}, { drive: 1 });
+  const bass = liveControls("bass", 0.5);
+  // Full drive reaches the bass at shape 0.5: postgain takes back its (1 + 0.5) / (1 - 0.5) boost.
+  expect(bass.shape).toBeCloseTo(0.5, 9);
+  expect(bass.postgain).toBeCloseTo(0.5 / 1.5, 9);
+  expect(liveControls("hat", 0.5).shape).toBeLessThan(bass.shape!);
+});

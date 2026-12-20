@@ -136,7 +136,7 @@ time; nobody has listened to the output yet.
 
 Melotheon can re-render a draft with ACE-Step 1.5 on your own computer
 (Apple Silicon Mac first). Set it up once with `scripts/setup-render-mac.sh`,
-then run `npm run render-companion` next to the app. See
+then press **Start engine** in the app's Local AI render box (`npm run dev`). See
 [docs/local-render.md](docs/local-render.md).
 
 ## Studio controls
@@ -171,21 +171,26 @@ then run `npm run render-companion` next to the app. See
 3. **Emotion spectrum:** drag the start (S) and end (E) points on the
    valence/arousal pad, adjust tension, brightness and density, and choose
    the journey (hold, glide, rise to a climax, swing, go and come back).
-4. **Arrangement:** length in bars, tempo (auto from style and emotion, or
-   fixed), volume, seed and **New variation**, and per-instrument emphasis
+4. **Arrangement:** length in bars, tempo (auto: follows the genre path and
+   mood bar by bar, e.g. 74 → 128 BPM from lo-fi to house; or fixed), volume, seed and **New variation**, and per-instrument emphasis
    (auto → more → off).
 5. **Effects and mix:** per instrument an effect preset (Dry, Atmosphere,
    Overdrive, Lo-fi tape, Telephone, Wide) with an amount, volume, mute and
    solo. Styles bring defaults (metal guitars overdriven, ambient pads in
-   reverb, lo-fi on tape); "Reset to style" drops your change. Everything
+   reverb, lo-fi on tape, phonk on a telephone lead) and a master sound
+   (space, tone, level, drive) that changes along the genre path, so a
+   journey from lo-fi to thrash gets brighter and dirtier as it goes;
+   "Reset to style" drops your change. Everything
    applies live while playing and never changes the composition. Presets
    keep the instrument's level, and a soft clipper on the master keeps loud
    settings from clipping.
 6. **Timeline:** sections, energy and tension curves, instrument activity and
    per-bar chord, mode, style and motif changes; a playhead follows playback.
 
-Play composes the current settings; while playing, changed settings can be
-applied with Apply & replay. **−8 / +8 bars** and a click on the timeline (or
+Play composes the current settings with a **new seed**, so every Play from a
+stop brings a new riff; tick **Keep this riff** (or type a seed) to keep the
+current one. While playing, changed settings can be applied with Apply &
+replay, which keeps the seed. **−8 / +8 bars** and a click on the timeline (or
 arrow keys and Enter on it) jump within the playing arrangement: the same
 music restarts from that bar. In endless mode a jump past the end lands on
 the last bar, and the next cycle follows. The arrangement loops at the end, unless

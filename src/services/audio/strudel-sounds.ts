@@ -7,7 +7,7 @@
  * that track with its synth waveform instead.
  */
 import { getAudioContext, getSampleBuffer, getSound, samples } from "@strudel/web";
-import { getFontBufferSource, registerSoundfonts } from "@strudel/soundfonts";
+import { getFontBufferSource, registerSoundfonts, setSoundfontUrl } from "@strudel/soundfonts";
 import type { SoundId } from "../../engine/instruments";
 import type { CompiledPlan } from "./strudel-audio-engine";
 import type { CompiledSound } from "./strudel-patterns";
@@ -18,8 +18,16 @@ const SAMPLE_MAPS = [
   "https://raw.githubusercontent.com/felixroos/dough-samples/main/vcsl.json",
   "https://raw.githubusercontent.com/felixroos/dough-samples/main/piano.json",
 ];
-/** Give up on a sample map or one instrument after this long; the track then uses its synth. */
+/** Where soundfont files come from (the library default, set explicitly so the prefetch below uses the same files). */
+const SOUNDFONT_URL = "https://felixroos.github.io/webaudiofontdata/sound";
+/** Give up on a sample map, a soundfont file or one instrument after this long; the track then uses its synth. */
 const LOAD_TIMEOUT_MS = 10_000;
+/**
+ * Give up on one soundfont piece (one pitch) this long after its file has
+ * arrived. Decoding a piece takes milliseconds; one that does not decode never
+ * settles in @strudel/soundfonts (see docs/upstream/strudel-soundfonts-decode-hang.md).
+ */
+export const PIECE_TIMEOUT_MS = 3_500;
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -44,6 +52,7 @@ const unavailable = new Set<SoundId>();
 /** Register soundfont names and fetch the sample maps once; failed maps are retried on the next call. */
 function registerSources(): Promise<void> {
   registered ??= (async () => {
+    setSoundfontUrl(SOUNDFONT_URL);
     registerSoundfonts();
     const results = await Promise.allSettled(SAMPLE_MAPS.map((url) => withTimeout(samples(url), LOAD_TIMEOUT_MS)));
     const failed = results.filter((result) => result.status === "rejected");
@@ -55,6 +64,24 @@ function registerSources(): Promise<void> {
   return registered;
 }
 
+/**
+ * Download a soundfont file once, so the per-piece timeout only counts
+ * decoding, not a slow network. The library fetches the same URL afterwards
+ * and gets it from the browser cache.
+ */
+const fontFiles = new Map<string, Promise<void>>();
+function fetchFontFile(font: string): Promise<void> {
+  let loading = fontFiles.get(font);
+  if (!loading) {
+    loading = withTimeout(fetch(`${SOUNDFONT_URL}/${font}.js`).then(async (response) => {
+      if (!response.ok) throw new Error(`Soundfont ${font} answered ${response.status}`);
+      await response.text();
+    }), LOAD_TIMEOUT_MS);
+    fontFiles.set(font, loading);
+  }
+  return loading;
+}
+
 async function preload(sound: CompiledSound): Promise<void> {
   const entry = getSound(sound.name);
   if (!entry) throw new Error(`Sound ${sound.name} is not registered`);
@@ -62,7 +89,8 @@ async function preload(sound: CompiledSound): Promise<void> {
   if (type === "soundfont" && fonts && fonts.length > 0) {
     const font = fonts[sound.variant % fonts.length];
     const context = getAudioContext();
-    await Promise.all(sound.pitches.map((note) => getFontBufferSource(font, { note }, context)));
+    await fetchFontFile(font);
+    await Promise.all(sound.pitches.map((note) => withTimeout(getFontBufferSource(font, { note }, context), PIECE_TIMEOUT_MS)));
   } else if (type === "sample") {
     const notes = sound.kind === "drum" ? [undefined] : sound.pitches;
     await Promise.all(notes.map((note) => getSampleBuffer({ s: sound.name, n: sound.variant, ...(note === undefined ? {} : { note }) }, bank)));
