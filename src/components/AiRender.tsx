@@ -5,7 +5,9 @@ import { renderPrompt } from "../domain/render-prompt";
 import { bufferChannels, decodeAudioFile, toSampleRate } from "../services/audio/audio-files";
 import { encodeWav } from "../services/audio/wav";
 import type { RestyleProgress, RestyleProvider, RestyleStatus } from "../services/models/model-provider";
+import { explainRenderError, type ExplainedRenderError } from "../services/models/render-errors";
 import { useCompareStore } from "../state/compare-store";
+import { progressText, type RenderPhase } from "./render-progress";
 
 /** audio.cpp reads 48 kHz input (it resamples only when built with libsoxr). */
 const ENGINE_RATE = 48_000;
@@ -20,9 +22,10 @@ interface AiRenderProps {
   busy: boolean;
 }
 
-function formatSeconds(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min ${String(whole % 60).padStart(2, "0")} s`;
+interface Job {
+  readonly abort: AbortController;
+  readonly phase: RenderPhase;
+  readonly progress: RestyleProgress | null;
 }
 
 function slug(title: string): string {
@@ -44,8 +47,9 @@ export function AiRender({ plan, provider, status, busy }: AiRenderProps) {
   const [prompt, setPrompt] = useState(suggested);
   const [edited, setEdited] = useState(false);
   const [seed, setSeed] = useState(42);
-  const [job, setJob] = useState<{ abort: AbortController; progress: RestyleProgress | null } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
+  const [failure, setFailure] = useState<ExplainedRenderError | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
 
   // Follow the composition until the user edits the prompt.
@@ -62,37 +66,52 @@ export function AiRender({ plan, provider, status, busy }: AiRenderProps) {
     if (!draft || blocked) return;
     const abort = new AbortController();
     running.current = abort;
-    setJob({ abort, progress: null });
+    // A cancel wins over any later phase update.
+    const update = (phase: RenderPhase, progress: RestyleProgress | null = null) => {
+      if (!abort.signal.aborted) setJob({ abort, phase, progress });
+    };
+    update("preparing");
     setRendering(true);
-    setMessage(null);
+    setFailure(null);
+    setNote(null);
     try {
       const input = await toSampleRate(draft.audio, ENGINE_RATE);
       const wav = new Blob([encodeWav(bufferChannels(input), ENGINE_RATE)], { type: "audio/wav" });
+      update("sending");
       const result = await provider.restyle(wav, {
         preset, prompt: prompt.trim(), seed, bpm: draft.bpm, durationSeconds: draft.audio.duration, signal: abort.signal,
-        onProgress: (progress) => setJob({ abort, progress }),
+        onProgress: (progress) => update(progress.fraction >= 1 ? "loading" : "rendering", progress),
       });
+      update("loading");
       const presetLabel = status?.presets[preset] ?? preset;
       const file = new File([result.audio], `${slug(draft.title)}-${slug(presetLabel)}-${seed}.wav`, { type: "audio/wav" });
       const parsed = result.info === null ? null : parseRenderInfo(JSON.stringify(result.info));
       const info: RenderInfo = { ...(parsed && "info" in parsed ? parsed.info : {}), draft: { title: draft.title, bpm: draft.bpm } };
       const audio = await decodeAudioFile(file);
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted) {
+        setNote("Render cancelled.");
+        return;
+      }
       // Recording is locked during a render, but never pair a render with a draft it was not made from.
       if (useCompareStore.getState().draft !== draft) {
-        setMessage("The draft changed during the render; render again.");
+        setFailure({ message: "The draft changed during the render; render again." });
         return;
       }
       setRender({ audio, file, info });
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        setMessage(error instanceof Error ? error.message : "The render failed.");
-      }
+      if (error instanceof DOMException && error.name === "AbortError") setNote("Render cancelled.");
+      else setFailure(explainRenderError(error));
     } finally {
       running.current = null;
       setRendering(false);
       setJob(null);
     }
+  }
+
+  function cancel() {
+    if (!job) return;
+    setJob({ ...job, phase: "cancelling" });
+    job.abort.abort();
   }
 
   return (
@@ -120,18 +139,23 @@ export function AiRender({ plan, provider, status, busy }: AiRenderProps) {
         </label>
         {job ? (
           <>
-            <progress max={1} value={job.progress?.fraction ?? 0} aria-label="Render progress" />
-            <span className="compare-progress" role="status">
-              {job.progress ? `${Math.round(job.progress.fraction * 100)}% · about ${formatSeconds(job.progress.etaSeconds)} left` : "Sending the draft…"}
-            </span>
-            <button type="button" className="chip-button" onClick={() => job.abort.abort()}>Cancel</button>
+            {/* No value (an indeterminate bar) until the engine reports how far it is. */}
+            <progress max={1} {...(job.phase === "rendering" && job.progress ? { value: job.progress.fraction } : {})} aria-label="Render progress" />
+            <span className="compare-progress" role="status">{progressText(job.phase, job.progress)}</span>
+            <button type="button" className="chip-button" disabled={job.phase === "cancelling"} onClick={cancel}>Cancel</button>
           </>
         ) : (
           <button type="button" disabled={Boolean(blocked) || busy} onClick={() => void start()}>AI render</button>
         )}
       </div>
       {!job && blocked && <p className="control-hint">{blocked}</p>}
-      {message && <p className="selection-error" role="alert">{message}</p>}
+      {note && !job && <p className="control-hint" role="status">{note}</p>}
+      {failure && (
+        <div className="selection-error" role="alert">
+          <p>{failure.message}</p>
+          {failure.detail && <details><summary>Details</summary><code>{failure.detail}</code></details>}
+        </div>
+      )}
     </div>
   );
 }
