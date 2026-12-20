@@ -85,18 +85,85 @@ memory*: видно пам'ять цього Mac, бюджет пам'яті (з
 `scripts/setup-render-mac.sh --model bf16`) — виконайте її або
 `make setup`, вона візьме збережений вибір. Пам'ять і швидкість — оцінки.
 
-## 6. Рендер
+## 6. Чернетка і prompt
 
-1. Виберіть жанр і настрій, вимкніть "Evolve endlessly".
-2. У панелі **07 / Compare** натисніть **Record draft**: трек грає один раз у реальному часі.
-3. Під "B · Render" виберіть **Close to draft**, за потреби змініть prompt, натисніть **AI render**.
-4. Очікується прогрес із часом, що лишився; потім хвилевий графік B. Перемикайте **A · Draft** / **B · Render** під час відтворення.
+1. Виберіть жанр на мапі жанрів і настрій; вимкніть **Evolve endlessly**.
+   Для першої спроби поставте **Length** 16–32 такти (рендер коротшого
+   треку швидший).
+2. Натисніть **Play** і послухайте; кожен Play — новий риф. Сподобався —
+   **Keep this riff**.
+3. У панелі **07 / Compare** натисніть **Record draft**: трек грає один раз у
+   реальному часі, далі з'являється хвилевий графік **A · Draft**.
+   **Download WAV** зберігає чернетку.
+4. Під **B · Render**, у блоці **AI render**, prompt уже складено з жанрів,
+   настрою, темпу і тональності. Його можна змінити (англійською;
+   **↺ from the draft** повертає автоматичний). **Seed** — інше число дає
+   інший варіант.
 
-Для першої спроби достатньо короткого треку (16–32 такти).
+## 7. AI-рендер
+
+1. Виберіть **Close to draft** (тримається ритму і гармонії чернетки) або
+   **Freer** (вільніше).
+2. Натисніть **AI render**. Рядок під кнопкою показує етап: *Preparing the
+   draft…* → *Sending the draft to the AI engine…* → *Rendering 42% · 1 min
+   15 s so far · about 1 min 44 s left* → *Loading the result…*. Перший
+   рендер після запуску довший: модель завантажується в пам'ять.
+3. **Cancel** зупиняє рендер (і рушій теж); з'явиться *Render cancelled.*
+4. Готово: під **B · Render** хвилевий графік і як його зроблено (модель,
+   пресет, prompt, seed, налаштування).
+
+## 8. Порівняння
+
+1. Під треками **Play**; **A · Draft** / **B · Render** перемикають трек у тому
+   самому місці. Клік по хвилевому графіку або повзунок — перейти.
+2. Нижче з'являться відсотки схожості: **Rhythm**, **Harmony**, **Key**,
+   **Beat**. Для **Close to draft** очікується ритм і гармонія близько
+   90–99%; для зовсім іншої музики ритм 1–8%, гармонія 53–59%.
+3. Не сподобалось — змініть prompt, seed або пресет і знову **AI render**.
+
+## 9. Експорт і імпорт результату
+
+1. Під **B · Render**: **Download audio** зберігає рендер (WAV, назва на
+   кшталт `lo-fi-in-d-dorian-close-to-draft-42.wav`), **Download settings** —
+   файл `.json` з тією ж назвою (модель, prompt, seed, схожість). Chrome
+   може спитати дозвіл завантажити кілька файлів — дозвольте.
+2. Щоб відкрити його пізніше: **Record draft** тієї самої чернетки (або без
+   неї), потім перетягніть **обидва** файли (WAV і `.json`) на **B · Render**
+   або **Choose files**. Під графіком знову видно модель, prompt і seed.
+   Так само можна імпортувати WAV, MP3 або FLAC з іншої програми.
+
+## Якщо щось пішло не так
+
+Спершу `make doctor`: кожна перевірка пише `PASS`, `WARN` або `FAIL`, а
+під `FAIL` — рядок `fix:` з командою. Найчастіше:
+
+| Що бачите | Що зробити |
+|-----------|------------|
+| `FAIL Node.js … cannot run the companion` | `brew install node@24`, потім новий термінал і `make setup` |
+| `FAIL Engine config: No render engine configured` | `make setup` |
+| `FAIL audio.cpp binary` або `audio.cpp runs: … built for another CPU` | `make setup` (перезавантажить рушій) |
+| `FAIL audio.cpp runs: macOS stopped …` (карантин / підпис) | виконайте команду з `fix:` (`xattr -dr com.apple.quarantine … && codesign …`) |
+| `FAIL Model weights: … is … bytes, expected …` або `Model sha256 … does not match` | файл пошкоджений: команда з `fix:` (`rm …` і `scripts/setup-render-mac.sh`) |
+| `WARN Memory: … GB is recommended` | закрийте великі програми перед рендером; у *Model and memory* залиште q8 |
+| `WARN Backend: --list-devices did not mention metal` | надішліть вивід (див. нижче): рендер може йти на CPU і бути дуже повільним |
+| `FAIL Companion: nothing answers` | рушій не запущено: `make dev` або **Start engine** |
+| `FAIL Companion: … does not allow the app at …` | відкривайте застосунок за адресою з `make dev` (http://127.0.0.1:1420) |
+| `FAIL Companion engine` | текст і `fix:` поруч кажуть, що саме; після виправлення **Check again** у блоці **Local AI render** |
+| `FAILED at step N/6` у `make setup` | виконайте, що написано під ним, і знову `make setup` (продовжить із того самого місця) |
+
+Повідомлення в застосунку під **AI render**:
+
+| Повідомлення | Що зробити |
+|--------------|------------|
+| *The AI engine stopped or is not running* | **Start engine** (або перезапустіть `make dev`), дочекайтесь *ready*, знову **AI render** |
+| *The Mac ran out of memory for the AI model* | закрийте браузери з багатьма вкладками, IDE, ігри; коротша чернетка |
+| *The disk is full* | звільніть кілька ГБ |
+| *The AI model file could not be read* | `make doctor`, виконайте `fix:` |
+| *The AI engine stopped with an error* | ще раз; якщо повторюється — `make doctor` і надішліть **Details** та **Engine log** |
 
 ## Якщо щось не вдалося, надішліть
 
 1. Номер кроку і **весь** вивід терміналу цього кроку (від команди до кінця).
 2. `npm run render-doctor -- --json > doctor.json` і файл `doctor.json`.
 3. `sw_vers; uname -m; sysctl -n hw.memsize` (версія macOS, процесор, пам'ять).
-4. Для кроків 5–6: скриншот блоку **Local AI render** (розгорніть **Engine log**) і рядки `[companion]` з терміналу `make dev`.
+4. Для кроків 5–9: скриншот блоку **Local AI render** (розгорніть **Engine log**) і рядки `[companion]` з терміналу `make dev`.
