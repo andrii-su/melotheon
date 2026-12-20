@@ -8,6 +8,7 @@
  * `cover-nofsq`; "Close to draft" = `cover_noise_strength` 0.5 (rhythm
  * 0.94–0.96, harmony 0.99 in the spike); "Freer" = `audio_cover_strength` 0.6.
  */
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { z } from "zod";
 
 /** The render presets offered in the app. */
@@ -91,4 +92,21 @@ export function refineRate(previous: number | undefined, seconds: number, durati
 /** Settings stored with a render, so the app can show how it was made. */
 export function renderSettings(request: RenderRequest): Record<string, string | number> {
   return { route: TASK_ROUTE, bpm: Math.round(request.bpm), ...renderPresets[request.preset].options };
+}
+
+/** Write `value` as JSON to `path` via a temporary file, so a crash never leaves half a file. */
+export async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
+  const temporary = `${path}.${process.pid}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`);
+  await rename(temporary, path);
+}
+
+/** The engine config at `path` as stored now, or null when it is missing or invalid. */
+export async function readEngineConfig(path: string): Promise<EngineConfig | null> {
+  try {
+    const parsed = EngineConfigSchema.safeParse(JSON.parse(await readFile(path, "utf8")));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }

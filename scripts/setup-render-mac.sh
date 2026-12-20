@@ -6,7 +6,8 @@
 #   scripts/setup-render-mac.sh [--dry-run] [--model q8_0|bf16]
 #
 #   --dry-run     print what would be downloaded, checked and written; change nothing
-#   --model NAME  weights to use (default q8_0, 6.2 GB; bf16 is 10 GB and wants 32 GB of memory)
+#   --model NAME  weights to use (default: the one chosen in the app's render settings, else q8_0,
+#                 6.2 GB; bf16 is 10 GB and wants 32 GB of memory)
 #
 # Environment:
 #   MELOTHEON_CACHE           download cache (default ~/Library/Caches/melotheon)
@@ -23,7 +24,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 CACHE=${MELOTHEON_CACHE:-$HOME/Library/Caches/melotheon}
 CONFIG=${MELOTHEON_RENDER_CONFIG:-$HOME/.melotheon/render-engine.json}
 DRY_RUN=0
-MODEL_ID=q8_0
+MODEL_ID=
 PLATFORM=
 STEP="start"
 STEP_NUMBER=0
@@ -42,6 +43,13 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# No --model: the weights chosen in the app (render-choice.json next to the config), else q8_0.
+CHOICE=$(dirname "$CONFIG")/render-choice.json
+if [ -z "$MODEL_ID" ] && [ -f "$CHOICE" ]; then
+  MODEL_ID=$(sed -n 's/.*"model": *"\([A-Za-z0-9_]*\)".*/\1/p' "$CHOICE" | head -n 1)
+  [ -z "$MODEL_ID" ] || echo "weights $MODEL_ID (chosen in the app; override with --model)"
+fi
+MODEL_ID=${MODEL_ID:-q8_0}
 
 fail() {
   echo >&2
@@ -85,7 +93,7 @@ manifest() {
       if (!build) { console.error(`no audio.cpp build for ${key}`); process.exit(1); }
       console.log([assets.AUDIO_CPP_TAG, `${assets.AUDIO_CPP_RELEASE_URL}/${build.asset}`, build.asset, build.sha256, build.bytes, build.backend].join("\t"));
     } else {
-      const model = assets.models[key];
+      const model = Object.hasOwn(assets.models, key) ? assets.models[key] : undefined;
       if (!model) { console.error(`unknown model ${key}; choose one of: ${Object.keys(assets.models).join(", ")}`); process.exit(1); }
       console.log([model.url, model.file, model.sha256, model.bytes, model.label, model.minMemoryGb].join("\t"));
     }' "${MELOTHEON_RENDER_ASSETS:-$HERE/companion/render-assets.ts}" "$1" "$2"

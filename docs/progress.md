@@ -78,10 +78,10 @@ end to end, without help. #50–#55 are merged.
 
 | PR / branch | What | State |
 |-------------|------|-------|
-| #56 `feat/setup-script` | resumable setup script, `--dry-run`, `FAILED at step N/6` | open, green; merge first |
-| #57 `fix/render-export` | Download settings (.json) beside Download audio, so a re-imported render keeps model/prompt/seed/similarity | open, green; independent |
-| #58 `feat/render-flow-ux` | progress by phase, visible cancel, errors in plain words with Details | open; independent |
-| `feat/render-model-choice` | model and memory budget in settings, setup downloads the choice | pushed, main merged in; opens as a PR after #56 merges (it contains #56's commits) |
+| #56 `feat/setup-script` | resumable setup script, `--dry-run`, `FAILED at step N/6` | merged |
+| #57 `fix/render-export` | Download settings (.json) beside Download audio, so a re-imported render keeps model/prompt/seed/similarity | merged |
+| #58 `feat/render-flow-ux` | progress by phase, visible cancel, errors in plain words with Details | merged |
+| #60 `feat/render-model-choice` | model and memory budget in settings, setup downloads the choice | open |
 | `feat/makefile` | `make setup/dev/doctor`, Ukrainian guide `docs/try-ai-render.md` (prompt, render, compare, export, troubleshooting) | pushed; opens after the model-choice PR merges |
 
 Upstream re-verified on 2026-12-20 (GitHub releases API, HF tree API, HEAD
@@ -90,8 +90,10 @@ macOS arm64 asset (45 631 133 B) and both ACE-Step 1.5 turbo files (q8_0
 6 185 468 096 B, bf16 10 090 406 336 B) match `companion/render-assets.ts`
 byte for byte and by sha256; the HF pin `6cfb9fb` is the repo head.
 
-**Waiting on the owner:** merges of #56, #57, #58 (any order). Then the
-model-choice PR, then the Makefile + guide PR, each opened from fresh `main`.
+**2026-12-20 evening:** #56–#59 merged. Model choice is #60 (from fresh
+`main`). **Waiting on the owner:** #60. Then `feat/makefile` (Makefile +
+Ukrainian guide, already updated for #57/#58 and pushed) opens from fresh
+`main`; that is the last item of this goal.
 
 Not verified: anything on a real Mac (Metal render, Gatekeeper, real
 audio.cpp failure texts).

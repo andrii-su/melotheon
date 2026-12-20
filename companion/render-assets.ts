@@ -42,6 +42,13 @@ export interface ModelFile {
   readonly label: string;
   /** Machine memory (GB) below which the doctor warns. */
   readonly minMemoryGb: number;
+  /**
+   * Memory (GB) the engine uses while rendering. q8_0 was measured at 11–14 GB
+   * on CPU (the a2a spike); bf16 adds its 3.9 GB of larger weights (estimate).
+   */
+  readonly peakMemoryGb: number;
+  /** Render time relative to q8_0 (estimate: bf16 moves 1.6× the bytes per step). */
+  readonly relativeTime: number;
 }
 
 const modelUrl = (file: string) => `https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/${MODEL_REVISION}/ACE-Step1.5-GGUF/turbo/${file}`;
@@ -54,14 +61,19 @@ export const models = {
   q8_0: {
     file: "ace-step-1.5-turbo-q8_0.gguf", url: modelUrl("ace-step-1.5-turbo-q8_0.gguf"),
     sha256: "1f0015f81c10a1182531e6207c7aeaa060b8cad3470a2f88daa3cb74ed636e63", bytes: 6_185_468_096,
-    label: "ACE-Step 1.5 turbo (q8)", minMemoryGb: 16,
+    label: "ACE-Step 1.5 turbo (q8)", minMemoryGb: 16, peakMemoryGb: 13, relativeTime: 1,
   },
   bf16: {
     file: "ace-step-1.5-turbo-bf16.gguf", url: modelUrl("ace-step-1.5-turbo-bf16.gguf"),
     sha256: "7aa8cc911bb7e47647bba619cf25afc22a42e35c568a102cd9a3b28a54b94013", bytes: 10_090_406_336,
-    label: "ACE-Step 1.5 turbo (bf16)", minMemoryGb: 32,
+    label: "ACE-Step 1.5 turbo (bf16)", minMemoryGb: 32, peakMemoryGb: 17, relativeTime: 1.5,
   },
 } as const satisfies Record<string, ModelFile>;
+
+/** The id of a published weights file. */
+export type ModelId = keyof typeof models;
+/** Every published weights id, smallest first. */
+export const modelIds = Object.keys(models) as ModelId[];
 
 /** The known weights file named `file` (by base name), if any. */
 export function modelByFile(file: string): ModelFile | undefined {

@@ -10,6 +10,8 @@
  * - `GET /renders/:id`: state, progress (0–1), ETA.
  * - `GET /renders/:id/audio`: the render (WAV); `GET /renders/:id/info`: its settings (render-info JSON).
  * - `DELETE /renders/:id`: cancel a running render, or forget a finished one.
+ * - `GET /models`: this machine's memory, the weights choice and every option;
+ *   `PUT /models/choice`: body = JSON choice; saves it (and switches to downloaded weights).
  */
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
@@ -19,6 +21,7 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import type { Engine } from "./engines.ts";
+import { RenderChoiceSchema, type ModelSettings } from "./render-choice.ts";
 import { renderPresets, renderSettings, RenderRequestSchema, type RenderRequest } from "./render-engine.ts";
 
 /** Origins of the app: the Vite dev server and the Tauri shell. */
@@ -29,6 +32,8 @@ export const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
 const KEEP_FINISHED = 3;
 /** Host names a request may address; anything else is a rebound DNS name. */
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
+/** Largest JSON body accepted (a weights choice is a few dozen bytes). */
+const MAX_JSON_BYTES = 4096;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type JobState = "running" | "done" | "failed" | "cancelled";
@@ -63,6 +68,8 @@ export interface RenderServerOptions {
   /** Folder for drafts and renders; created if missing. */
   readonly workDir: string;
   readonly allowedOrigins?: readonly string[];
+  /** The weights choice; without it `/models` answers 404. */
+  readonly modelSettings?: ModelSettings;
 }
 
 /** The host name a request addresses, or "" when its Host header is missing or malformed. */
@@ -83,7 +90,7 @@ class HttpError extends Error {
 }
 
 /** Create (not start) the companion server. */
-export function createRenderServer({ engine, workDir, allowedOrigins = defaultOrigins }: RenderServerOptions): RenderServer {
+export function createRenderServer({ engine, workDir, allowedOrigins = defaultOrigins, modelSettings }: RenderServerOptions): RenderServer {
   const jobs = new Map<string, Job>();
   /** True while a POST is between its busy check and registering its job, so two quick POSTs cannot both start. */
   let starting = false;
@@ -95,7 +102,7 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
       response.setHeader("Access-Control-Allow-Origin", origin);
       response.setHeader("Vary", "Origin");
       response.setHeader("Access-Control-Allow-Headers", "content-type, x-melotheon, x-render-options, x-render-id");
-      response.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+      response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
       response.setHeader("Access-Control-Allow-Private-Network", "true");
     }
   }
@@ -103,6 +110,21 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
   function json(response: ServerResponse, status: number, body: unknown): void {
     response.writeHead(status, { "content-type": "application/json" });
     response.end(JSON.stringify(body));
+  }
+
+  async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of request) {
+      size += (chunk as Buffer).length;
+      if (size > MAX_JSON_BYTES) throw new HttpError(413, "The request body is too large.");
+      chunks.push(chunk as Buffer);
+    }
+    try {
+      return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    } catch {
+      throw new HttpError(400, "The request body is not JSON.");
+    }
   }
 
   function status(job: Job) {
@@ -221,6 +243,14 @@ export function createRenderServer({ engine, workDir, allowedOrigins = defaultOr
     const parts = url.pathname.split("/").filter(Boolean);
     if (request.method === "GET" && url.pathname === "/health") {
       return json(response, 200, { ...(await engine.health()), presets: Object.fromEntries(Object.entries(renderPresets).map(([id, preset]) => [id, preset.label])) });
+    }
+    if (parts[0] === "models" && modelSettings) {
+      if (request.method === "GET" && parts.length === 1) return json(response, 200, await modelSettings.report());
+      if (request.method === "PUT" && parts[1] === "choice" && parts.length === 2) {
+        const choice = RenderChoiceSchema.safeParse(await readJsonBody(request));
+        if (!choice.success) throw new HttpError(400, `Invalid choice: ${choice.error.issues[0]?.message}`);
+        return json(response, 200, await modelSettings.save(choice.data));
+      }
     }
     if (parts[0] !== "renders") throw new HttpError(404, "Not found.");
     if (request.method === "POST" && parts.length === 1) return json(response, 202, status(await start(request)));

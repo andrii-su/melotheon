@@ -224,6 +224,11 @@ the browser, a server or CI. A small Node process, the render companion
   which the app shows with a Copy button. `render-assets.ts` holds the
   audio.cpp builds and weights (names, sizes, sha256). `require-node.mjs`
   is plain JS, so the npm scripts fail with a clear message on Node < 22.18.
+- `render-choice.ts`: the weights choice and memory budget (`GET /models`,
+  `PUT /models/choice`), saved in `render-choice.json` next to the engine
+  config so it exists before setup; the setup script reads it when there is no
+  `--model`. Saving switches the config to weights already downloaded next to
+  the configured ones; the mock companion keeps the choice in memory.
 - `dev-companion.ts`: a Vite plugin behind the app's "Start engine" button.
   The dev server answers `GET/POST /__melotheon/companion[/start|/stop]`
   (header `X-Melotheon: 1`, own origin only) and runs the companion as its
