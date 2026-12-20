@@ -81,6 +81,9 @@ input[type="range"] { width: 100%; margin: 20px 0 12px; accent-color: #b1a0ff; c
 .ai-render-seed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a59fbd; }
 .ai-render-seed input { width: 7.5em; font: inherit; color: #e9e6f5; background: #12111a; border: 1px solid #3a3450; border-radius: 8px; padding: 6px 8px; }
 .ai-render progress { flex: 1 1 120px; accent-color: #b1a0ff; }
+.ai-render .selection-error p { margin: 0; }
+.ai-render .selection-error details { margin-top: 4px; color: #a0a5b8; }
+.ai-render .selection-error code { display: block; white-space: pre-wrap; word-break: break-word; font-size: 11px; }
 .render-engine-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
 .render-engine-log { margin-top: 10px; font-size: 0.75rem; color: #a59fbd; }
 .render-engine-log pre { max-height: 14em; overflow: auto; margin: 6px 0 0; padding: 8px; border-radius: 6px; background: #12111a; color: #d6d2e6; white-space: pre-wrap; overflow-wrap: anywhere; }
