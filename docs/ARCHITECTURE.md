@@ -192,9 +192,10 @@ any render engine exists:
   recording. "Download WAV" encodes 16-bit PCM (`wav.ts`).
 - **Render (B):** drop or choose a WAV, MP3 or FLAC, optionally with a
   sidecar JSON of the same name (`domain/render-info.ts`: model, preset,
-  prompt, seed, settings, similarity, draft). The local render engine will
-  write that sidecar. Unknown fields are ignored. Files are decoded at
-  48 kHz.
+  prompt, seed, settings, similarity, draft). Unknown fields are ignored.
+  Files are decoded at 48 kHz. "Download audio" saves the file as it came;
+  "Download settings" saves that sidecar (`renderSidecar`, with the similarity
+  measured in the app), so importing both files later shows the same info.
 - **A/B** (`ab-player.ts`): its own AudioContext plays both tracks from the
   same start time; switching only moves gain (15 ms fade), so the position is
   kept. Starting A/B stops the live draft.
@@ -260,7 +261,7 @@ The render controls sit under track B of the Compare panel
 (`components/AiRender.tsx`): preset, prompt, seed, then progress with ETA
 and Cancel. The recorded draft is resampled to 48 kHz (audio.cpp resamples
 only when built with libsoxr) and sent as WAV; the result becomes track B,
-so A/B, similarity and Download apply to it. The prompt comes from
+so A/B, similarity and both downloads apply to it. The prompt comes from
 `domain/render-prompt.ts`: the genres that fill at least 15% of the bars'
 genre mixes (up to three, heaviest first; a map path can pass through a
 genre between its endpoints, and the prompt names it because the draft plays
