@@ -1,5 +1,6 @@
 // The app's client against the real companion server with the mock engine (CI never renders for real).
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,6 +61,18 @@ describe("LocalRenderProvider", () => {
     const nobody = new LocalRenderProvider("http://127.0.0.1:9", 20);
     expect(await nobody.status()).toEqual({ ready: false, hint: NOT_RUNNING_HINT, presets: {} });
     await expect(nobody.restyle(draft, options)).rejects.toBeInstanceOf(ModelUnavailableError);
+  });
+
+  it("counts a companion that does not answer the health check in time as not running", async () => {
+    const silent = createServer(() => { /* never answers */ });
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    try {
+      const provider = new LocalRenderProvider(`http://127.0.0.1:${(silent.address() as AddressInfo).port}`, 20, 100);
+      expect(await provider.status()).toEqual({ ready: false, hint: NOT_RUNNING_HINT, presets: {} });
+    } finally {
+      silent.closeAllConnections();
+      await new Promise<void>((resolve) => silent.close(() => resolve()));
+    }
   });
 
   it("honours a cancel that lands while the finished render downloads", async () => {
