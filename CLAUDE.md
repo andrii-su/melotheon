@@ -23,6 +23,7 @@ Agent notes. Product overview in `README.md`, design in `docs/ARCHITECTURE.md`, 
 - The app's "Start engine" button starts the render companion through the dev server (Vite plugin `companion/dev-companion.ts`, `/__melotheon/companion`, port 7311, killed with the dev server); `MELOTHEON_COMPANION=auto` starts it with the server, `=0` turns the plugin off. Owner decision (2026-12-19): `npm run dev` must not start it by itself. Agents running several dev servers: `pkill` only your own processes; vitest never starts it.
 - Render companion (`companion/`, Node, run with `node companion/main.ts`): plain TypeScript run by Node's type stripping, so only erasable syntax (no parameter properties or enums) and `.ts` import suffixes; it is typechecked by `tsconfig.node.json`. Never run real renders in the pod or CI; use `--mock` (`node companion/main.ts --mock --allow-origin http://127.0.0.1:<vite port>`) to test the app against it.
 - Keep npm's cache in `/workspace`: `export npm_config_cache=/workspace/.npm-cache` (home has little free space).
+- `scripts/setup-render-mac.sh` must run on macOS bash 3.2 (no associative arrays, `mapfile`, `${x,,}`). Lint with `uvx --from shellcheck-py shellcheck scripts/setup-render-mac.sh`; `companion/setup-script.test.ts` runs it end to end on Linux (shims for uname/sysctl/shasum/xattr, `MELOTHEON_RENDER_ASSETS` pointing at `file://` downloads, a fake engine). `--dry-run --platform darwin-arm64` shows the plan on any system.
 
 ## CI security
 

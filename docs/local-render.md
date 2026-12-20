@@ -11,32 +11,49 @@ best-effort (see "Other systems").
 
 ## Mac setup (once)
 
-Needs Node.js 22.18 or newer and about 8 GB of free disk.
+Needs macOS 13.3 or newer, Node.js 22.18 or newer and about 8 GB of free
+disk.
 
 ```sh
 npm ci
+scripts/setup-render-mac.sh --dry-run   # what it would download and write; changes nothing
 scripts/setup-render-mac.sh
 ```
 
-The script:
+The script runs six numbered steps (`==> [N/6]`):
 
-1. downloads the audio.cpp `v0.9.8-mr3-acemusic` build for your Mac (Metal on
-   Apple Silicon) and checks its sha256;
-2. downloads the ACE-Step 1.5 turbo q8 weights (6.2 GB) once and checks their
-   sha256; an interrupted download resumes when you run it again;
-3. writes `~/.melotheon/render-engine.json`;
-4. renders a 10-second test draft and prints how long it took. The measured
+1. checks macOS, Node.js, memory and free disk;
+2. downloads the audio.cpp `v0.9.8-mr3-acemusic` build for your Mac (Metal on
+   Apple Silicon), checks its sha256, unpacks it, and runs `audiocpp_cli
+   --version` and `--list-devices` (Metal should be listed);
+3. downloads the ACE-Step 1.5 turbo weights once and checks their sha256;
+   an interrupted download resumes when you run it again;
+4. writes `~/.melotheon/render-engine.json`;
+5. runs the quick doctor (`npm run render-doctor -- --quick --no-companion`);
+6. renders a 10-second test draft and prints how long it took. The measured
    speed is saved, so the app's first time estimate is close. The test
    files stay in `~/Library/Caches/melotheon/check/` for listening.
 
-Files go to `~/Library/Caches/melotheon` (set `MELOTHEON_CACHE` to use
-another disk). Running the script again is safe: verified files are not
-downloaded again. `MELOTHEON_SKIP_CHECK=1` skips the test render.
+If anything fails it prints `FAILED at step N/6 (…)` with the reason; run it
+again to resume, and send the output if it fails twice.
 
-> This script has not been run on a Mac yet (it was written in a Linux
-> sandbox, checked with shellcheck, and its test render was exercised with a
-> stand-in engine). If a step fails, the message says which one; please
-> report it with the output.
+**Model.** The weights repository publishes ACE-Step 1.5 turbo only as q8_0
+(6.2 GB, the default on every Mac) and bf16 (10 GB, `--model bf16`, for
+32 GB of memory or more); there is no smaller q4/q5 quantisation. With less
+than 16 GB of memory q8_0 still works but may swap; close other apps before
+rendering.
+
+Files go to `~/Library/Caches/melotheon` (set `MELOTHEON_CACHE` to use
+another disk). Running the script again is safe: verified files are
+remembered (`*.verified`) and not hashed or downloaded again.
+`MELOTHEON_SKIP_CHECK=1` skips the test render. Download names, sizes and
+sha256 come from `companion/render-assets.ts`.
+
+> This script has not been run on a Mac yet. It is tested end to end on
+> Linux (`companion/setup-script.test.ts`: macOS tools replaced by shims,
+> downloads from `file://`, a stand-in engine), including resume, a damaged
+> download, an engine that does not start and the dry run. If a step fails,
+> the message says which one; please report it with the output.
 
 ## Every time
 

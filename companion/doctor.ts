@@ -6,7 +6,8 @@
  * $MELOTHEON_RENDER_CONFIG), `--url URL` (companion, default
  * http://127.0.0.1:7311), `--origin URL` (the app, default
  * http://127.0.0.1:1420), `--quick` (skip the sha256 of the weights, which
- * reads 6 GB), `--json`. Exits 1 when a check fails. It never renders; the
+ * reads 6 GB), `--no-companion` (skip the companion checks; the setup script
+ * runs before any companion), `--json`. Exits 1 when a check fails. It never renders; the
  * setup script's test render (`node companion/check.ts`) does.
  */
 import { homedir, totalmem } from "node:os";
@@ -24,6 +25,7 @@ const { values } = parseArgs({
     origin: { type: "string", default: "http://127.0.0.1:1420" },
     quick: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
+    "no-companion": { type: "boolean", default: false },
   },
 });
 
@@ -47,7 +49,7 @@ if ("config" in loaded) {
     checks.push(await checkModelHash(config.model));
   }
 }
-checks.push(...await checkCompanion(values.url, values.origin));
+if (!values["no-companion"]) checks.push(...await checkCompanion(values.url, values.origin));
 
 console.log(values.json ? JSON.stringify({ checks }, null, 2) : formatReport(checks));
 process.exitCode = checks.some((check) => check.status === "fail") ? 1 : 0;
