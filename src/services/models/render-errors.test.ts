@@ -10,6 +10,11 @@ describe("explainRenderError", () => {
     expect(explained.detail).toContain("Failed to fetch");
   });
 
+  it("shows the engine's own problem and fix when it is running but not ready", () => {
+    const explained = explainRenderError(new ModelUnavailableError("ace-step", "Model weights are incomplete. Fix: npm run render-doctor"));
+    expect(explained).toEqual({ message: "Model weights are incomplete. Fix: npm run render-doctor" });
+  });
+
   it("explains a killed engine as running out of memory", () => {
     const explained = explainRenderError(new Error("audio.cpp exited with SIGKILL; see the companion log."));
     expect(explained.message).toMatch(/ran out of memory/);
@@ -21,6 +26,8 @@ describe("explainRenderError", () => {
     ["std::bad_alloc", /ran out of memory/],
     ["ENOSPC: no space left on device, write", /disk is full/],
     ["gguf: failed to open model file", /model file/],
+    ["failed to load model /Users/a/Library/Caches/melotheon/ace-step-1.5-turbo-q8_0.gguf", /model file/],
+    ["audio.cpp exited with 1; see the companion log. Last output: invalid value for model step", /AI engine stopped with an error/],
     ["audio.cpp exited with 1; see the companion log. Last output: boom", /AI engine stopped with an error/],
   ])("explains %s", (raw, plain) => {
     const explained = explainRenderError(new Error(raw));
