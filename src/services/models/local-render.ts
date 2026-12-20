@@ -14,6 +14,8 @@ export const COMPANION_URL = "http://127.0.0.1:7311";
 
 /** Shown when the companion does not answer. */
 export const NOT_RUNNING_HINT = "The local render engine is not running: press Start engine, or run npm run render-companion in a terminal (first time: scripts/setup-render-mac.sh, see docs/local-render.md).";
+/** The command that starts the companion. */
+export const START_COMMAND = "npm run render-companion";
 
 /** How long a health check may take; a companion that does not answer in time counts as not running. */
 export const HEALTH_TIMEOUT_MS = 4000;
@@ -31,6 +33,8 @@ export const aceStepModel: ModelInfo = {
 const HealthSchema = z.object({
   ready: z.boolean(),
   problem: z.string().optional(),
+  check: z.string().optional(),
+  fix: z.string().optional(),
   model: z.string().optional(),
   presets: z.record(z.string(), z.string()).default({}),
 });
@@ -116,7 +120,7 @@ export class LocalRenderProvider implements RestyleProvider {
       response = await this.request("/health", { signal: limit.signal });
     } catch (error) {
       if (signal?.aborted) throw error;
-      return { ready: false, hint: NOT_RUNNING_HINT, presets: {} };
+      return { ready: false, hint: NOT_RUNNING_HINT, check: "companion", fix: START_COMMAND, presets: {} };
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", stop);
@@ -124,8 +128,8 @@ export class LocalRenderProvider implements RestyleProvider {
     if (!response.ok) return { ready: false, hint: await LocalRenderProvider.failure(response), presets: {} };
     const parsed = HealthSchema.safeParse(await response.json());
     if (!parsed.success) return { ready: false, hint: "The render engine sent an answer this app does not understand; update both.", presets: {} };
-    const { ready, problem, model, presets } = parsed.data;
-    return { ready, presets, ...(problem ? { hint: problem } : {}), ...(model ? { model } : {}) };
+    const { ready, problem, check, fix, model, presets } = parsed.data;
+    return { ready, presets, ...(problem ? { hint: problem } : {}), ...(check ? { check } : {}), ...(fix ? { fix } : {}), ...(model ? { model } : {}) };
   }
 
   async restyle(draft: Blob, options: RestyleOptions): Promise<RestyledAudio> {

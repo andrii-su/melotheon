@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { CompanionControl } from "../state/use-companion-control";
 import type { RenderEngineState } from "../state/use-render-engine";
 
@@ -21,11 +22,36 @@ function controlMessage(companion: CompanionControl): string | null {
   }
 }
 
+/** Runs every render check in a terminal and prints PASS/FAIL with fixes. */
+const DOCTOR_COMMAND = "npm run render-doctor";
+
+/** A shell command with a button that copies it. */
+function CopyCommand({ command, label }: { readonly command: string; readonly label: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // No clipboard access (an insecure origin or a denied permission): the command stays selectable.
+    }
+  }
+  return (
+    <div className="render-engine-command">
+      <span>{label}</span>
+      <code>{command}</code>
+      <button type="button" className="text-button" aria-label={`Copy: ${command}`} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</button>
+    </div>
+  );
+}
+
 /**
  * Whether the local render engine (the companion on this machine) is
  * available. When it is not running and the app runs on the dev server,
- * "Start engine" starts it and its log appears here; otherwise the hint says
- * what is missing. "AI render" leads to the render controls in the Compare
+ * "Start engine" starts it and its log appears here; otherwise the failed
+ * check, the command that fixes it, and the doctor command that checks
+ * everything. "AI render" leads to the render controls in the Compare
  * panel.
  */
 export function RenderEngineStatus({ engine: { checking, status, recheck }, companion }: RenderEngineStatusProps) {
@@ -44,12 +70,14 @@ export function RenderEngineStatus({ engine: { checking, status, recheck }, comp
           AI render
         </button>
       </div>
-      <p className="render-engine-hint" role="status">
+      <p className="render-engine-hint" role="status" data-check={status?.check}>
         {status === undefined ? "Looking for the local render engine…"
           : ready ? `Local engine ready: ${status.model ?? "ACE-Step"}.`
           : status.hint}
       </p>
       {message && <p className={control?.state === "exited" || control?.state === "unavailable" ? "selection-error" : "render-engine-hint"} role="alert">{message}</p>}
+      {!ready && status && status.fix && <CopyCommand label="Fix:" command={status.fix} />}
+      {!ready && status && status.fix !== DOCTOR_COMMAND && <CopyCommand label="Check everything:" command={DOCTOR_COMMAND} />}
       <div className="render-engine-actions">
         {canStart && !ready && (
           <button type="button" disabled={companion.busy} onClick={companion.start}>{control.state === "exited" ? "Start engine again" : "Start engine"}</button>

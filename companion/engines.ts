@@ -4,16 +4,20 @@
  * and CI (rendering never runs in CI).
  */
 import { spawn } from "node:child_process";
-import { constants } from "node:fs";
-import { access, copyFile, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, rename, stat, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { EngineConfigSchema, engineArgs, estimateSeconds, refineRate, type EngineConfig, type RenderRequest } from "./render-engine.ts";
+import { checkBinaryRuns, checkFiles, DOCTOR_COMMAND, loadConfig, type CheckResult, type Runner } from "./doctor-checks.ts";
+import { engineArgs, estimateSeconds, refineRate, type EngineConfig, type RenderRequest } from "./render-engine.ts";
 
 /** Whether the engine can render, and what to show the user if not. */
 export interface EngineHealth {
   readonly ready: boolean;
   /** One line on what is missing, when not ready. */
   readonly problem?: string;
+  /** The failed check's id (see `doctor-checks.ts`), when not ready. */
+  readonly check?: string;
+  /** A shell command that fixes the problem, when there is one. */
+  readonly fix?: string;
   readonly engine: "audio.cpp" | "mock";
   readonly model?: string;
   readonly backend?: string;
@@ -34,44 +38,73 @@ const KILL_AFTER_MS = 5000;
 
 const abortError = () => new DOMException("Render cancelled", "AbortError");
 
-/** One-line install hint shown in the app when no engine is configured. */
-export const INSTALL_HINT = "Run scripts/setup-render-mac.sh once (see docs/local-render.md), then npm run render-companion.";
+/** Why the engine cannot render: the failed check, as the app shows it. */
+interface Problem {
+  readonly problem: string;
+  readonly check: string;
+  readonly fix?: string;
+}
 
-/** The configured audio.cpp engine. The config is re-read on every call, so a re-run of the setup script applies without a restart. */
-export function audioCppEngine(configPath: string): Engine {
-  async function load(): Promise<EngineConfig | { problem: string }> {
-    let text: string;
-    try {
-      text = await readFile(configPath, "utf8");
-    } catch {
-      return { problem: `No render engine configured (${configPath} is missing). ${INSTALL_HINT}` };
+function problemOf(check: CheckResult): Problem {
+  return { problem: `${check.label}: ${check.detail}`, check: check.id, ...(check.fix ? { fix: check.fix } : {}) };
+}
+
+/** Options for {@link audioCppEngine}; for tests. */
+export interface AudioCppEngineOptions {
+  /** Runs the binary for the health check. */
+  readonly run?: Runner;
+  /** How long health waits for `--version` before answering "still checking" (the app gives up on /health after 4 s). */
+  readonly healthWaitMs?: number;
+}
+
+/**
+ * The configured audio.cpp engine. The config is re-read on every call, so a
+ * re-run of the setup script applies without a restart. Health runs the
+ * doctor's quick checks; `audiocpp_cli --version` runs until it passes once
+ * per binary (again when the file changes), so a fix the user applied is
+ * seen on the next check.
+ */
+export function audioCppEngine(configPath: string, { run, healthWaitMs = 2500 }: AudioCppEngineOptions = {}): Engine {
+  /** The `--version` run for a binary path and modification time; a promise, so concurrent checks share one run. */
+  let ranBinary: { key: string; check: Promise<CheckResult> } | undefined;
+
+  async function binaryRuns(binary: string, wait: boolean): Promise<CheckResult | "pending"> {
+    const modified = await stat(binary).then((info) => info.mtimeMs, () => "missing");
+    const key = `${binary}:${modified}`;
+    if (ranBinary?.key !== key) {
+      const entry = { key, check: checkBinaryRuns(binary, run) };
+      ranBinary = entry;
+      // Keep only a pass: after a failure the next check runs the binary again.
+      void entry.check.then((check) => { if (check.status !== "pass" && ranBinary === entry) ranBinary = undefined; });
     }
-    let data: unknown;
+    if (wait) return ranBinary.check;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pending = new Promise<"pending">((resolve) => { timer = setTimeout(() => resolve("pending"), healthWaitMs); });
     try {
-      data = JSON.parse(text);
-    } catch {
-      return { problem: `${configPath} is not valid JSON. ${INSTALL_HINT}` };
+      return await Promise.race([ranBinary.check, pending]);
+    } finally {
+      clearTimeout(timer);
     }
-    const parsed = EngineConfigSchema.safeParse(data);
-    if (!parsed.success) return { problem: `${configPath} is invalid: ${parsed.error.issues[0]?.message}. ${INSTALL_HINT}` };
-    const config = parsed.data;
-    try {
-      await access(config.binary, constants.X_OK);
-    } catch {
-      return { problem: `The engine binary ${config.binary} is missing or not executable. ${INSTALL_HINT}` };
+  }
+
+  /** The config if the engine can render; `wait` false answers "still checking" instead of waiting for a slow first `--version`. */
+  async function load(wait = true): Promise<EngineConfig | Problem> {
+    const loaded = await loadConfig(configPath);
+    if (!("config" in loaded)) return problemOf(loaded.check);
+    const failed = (await checkFiles(loaded.config)).find((check) => check.status === "fail");
+    if (failed) return problemOf(failed);
+    const runs = await binaryRuns(loaded.config.binary, wait);
+    if (runs === "pending") {
+      return { problem: "audio.cpp runs: still checking that it starts (the first start after an install can take a few seconds).", check: "binary-runs" };
     }
-    try {
-      await access(config.model, constants.R_OK);
-    } catch {
-      return { problem: `The model weights ${config.model} are missing. ${INSTALL_HINT}` };
-    }
-    return config;
+    if (runs.status === "fail") return problemOf({ ...runs, fix: runs.fix ?? DOCTOR_COMMAND });
+    return loaded.config;
   }
 
   return {
     async health() {
-      const config = await load();
-      if ("problem" in config) return { ready: false, problem: config.problem, engine: "audio.cpp" };
+      const config = await load(false);
+      if ("problem" in config) return { ready: false, engine: "audio.cpp", ...config };
       return {
         ready: true, engine: "audio.cpp", model: config.modelName ?? basename(config.model), backend: config.backend,
         ...(config.secondsPerAudioSecond ? { secondsPerAudioSecond: config.secondsPerAudioSecond } : {}),
